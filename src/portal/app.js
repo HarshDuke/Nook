@@ -290,10 +290,16 @@ async function customers(panel) {
   picker.onchange = render;
   if(picker.options.length) render();
 }
-async function admin(p) {
+async function admin(p, query = "") {
   const d = await api("dashboard");
   p.replaceChildren(el("h1", "Users"));
-  const refresh = () => admin(p);
+  const search = el("input");
+  search.type = "search";
+  search.value = query;
+  search.placeholder = "Search by name, email or company";
+  search.setAttribute("aria-label", "Search users");
+  search.className = "user-search";
+  const refresh = () => admin(p, search.value);
   const companies = [
     "General access",
     ...new Set(d.reports.map((r) => r.company)),
@@ -303,9 +309,15 @@ async function admin(p) {
   const invite = el("details");
   invite.append(el("summary","Invite or create a user"));
   pending.append(el("h2","Pending requests"));
-  if (!d.people.some(x=>x.status === "pending")) pending.append(el("p","No pending requests."));
+
   directory.append(el("h2","All users"));
-  p.append(pending, invite, directory);
+  const pendingList = el("div", null, "user-list");
+  const userList = el("div", null, "user-list");
+  pending.append(pendingList);
+  directory.append(userList);
+  const tools = el("div", null, "user-tools");
+  tools.append(invite);
+  p.append(search, pending, directory, tools);
   form(
     invite,
     [
@@ -330,23 +342,28 @@ async function admin(p) {
     },
   );
 
-  for (const person of d.people) {
-    const row = el("div", null, "record");
-    (person.status === "pending" ? pending : directory).append(row);
-    row.append(
-      el("strong", person.name || person.email),
-      el(
-        "p",
-        [
-          person.email || "Code login",
-          person.status,
-          person.company || "General",
-          person.logins + " sign-ins",
-          "Last login " + date(person.lastLogin),
-          "Last active " + date(person.lastActive),
-        ].join(" · "),
-      ),
-    );
+  function openUser(person) {
+    const dialog = el("dialog", null, "user-dialog");
+    const row = el("div", null, "panel");
+    const name = person.name || person.email;
+    dialog.setAttribute("aria-label", name + " account details");
+    const heading = el("header");
+    const close = el("button","Close");
+    close.type = "button";
+    close.onclick = () => dialog.close();
+    heading.append(el("h2", name), close);
+    const facts = el("dl", null, "user-facts");
+    for (const [key,value] of [
+      ["Primary login",person.email || "Personal code"],["Role",person.role === "admin" ? "Administrator" : "User"],
+      ["Status",person.status],["Company",person.company || "General"],["Sign-ins",person.logins],
+      ["Last login",date(person.lastLogin)],["Last active",date(person.lastActive)]
+    ]) facts.append(el("dt",key),el("dd",value));
+    row.append(heading,facts);
+    dialog.append(row);
+    dialog.onclose = () => dialog.remove();
+    dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+    p.append(dialog);
+    dialog.showModal();
     if (person.status === "approved" && person.role !== "admin") {
       const settings = el("details");
       settings.append(el("summary", "Sign-in addresses and login code"));
@@ -394,7 +411,9 @@ async function admin(p) {
         select.append(o);
       }
       select.value = person.company || "";
-      row.append(select);
+      const accessLabel = el("label","Company access");
+      accessLabel.append(select);
+      row.append(accessLabel);
       for (const [op, label] of [
         ["approve", person.status === "approved" ? "Save access" : "Approve"],
         [
@@ -410,6 +429,35 @@ async function admin(p) {
         );
     }
   }
+  const searchable = d.people.map(person => ({
+    person,
+    terms: [person.name,person.email,person.company || "General",person.status,
+      ...d.aliases.filter(a=>a.person === person._id).map(a=>a.email)].filter(Boolean).join(" ").toLowerCase()
+  })).sort((a,b) => (a.person.name || a.person.email || "").localeCompare(b.person.name || b.person.email || ""));
+  function listUsers() {
+    pendingList.replaceChildren();
+    userList.replaceChildren();
+    const words = search.value.trim().toLowerCase().split(/\s+/);
+    const matches = searchable.filter(entry => words.every(word => entry.terms.includes(word)));
+    let number = 0;
+    for (const isPending of [true,false]) {
+      const list = isPending ? pendingList : userList;
+      for (const {person} of matches.filter(({person})=>(person.status === "pending") === isPending)) {
+        const item = el("button",null,"user-line");
+        item.type = "button";
+        item.setAttribute("aria-haspopup","dialog");
+        item.onclick = () => openUser(person);
+        item.append(el("span",++number,"user-number"),el("strong",person.name || person.email),
+          el("span",person.company || "General","user-company"),el("span",person.status,"user-status"),
+          el("span",person.logins + " sign-ins","user-logins"),el("span","›","user-chevron"));
+        list.append(item);
+      }
+    }
+    pending.hidden = !pendingList.childElementCount;
+    if (!userList.childElementCount) userList.append(el("p",matches.length ? "No other users." : "No matching users."));
+  }
+  search.oninput = listUsers;
+  listUsers();
   const merge = el("details");
   merge.append(el("summary","Merge accounts"));
   const accounts = d.people.filter(x=>x.role === "viewer" && ["approved","pending"].includes(x.status));
@@ -437,7 +485,7 @@ async function admin(p) {
     await api("mergeUsers",{from:from.value,keep:keep.value});
     await refresh();
   }));
-  p.insertBefore(merge, directory);
+  tools.append(merge);
   p.append(el("h3", "Customer reports"));
   for (const r of d.reports) {
     const row = el("div", null, "record");

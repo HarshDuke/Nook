@@ -90,3 +90,25 @@
 .compute-hero .button { margin-top: 1.2rem; }
 .people-switcher { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
 .people-switcher button[aria-current] { outline: 2px solid var(--forest); outline-offset: 2px; }
+
+.portal-shell .user-search { width:100%; max-width:40rem; padding:.8rem 1rem; margin:0 0 1.3rem; border:1px solid #acbbb1; border-radius:8px; background:white; color:#18392e; font:inherit; }
+.user-list { border:1px solid #d5dfd7; border-radius:10px; overflow:hidden; }
+.user-list p { padding:.8rem 1rem; }
+.portal-shell button.user-line { display:grid; width:100%; grid-template-columns:2.1rem minmax(0,2fr) minmax(0,1fr) 6rem 5rem 1rem; align-items:center; gap:.7rem; border:0; border-bottom:1px solid #dce4dc; border-radius:0; margin:0; padding:.9rem 1rem; background:#fff; color:#18392e; font:inherit; text-align:left; }
+.portal-shell button.user-line:nth-child(even) { background:#eff4ee; }
+.portal-shell button.user-line:last-child { border-bottom:0; }
+.portal-shell button.user-line:hover,.portal-shell button.user-line:focus-visible { background:#dfead9; }
+.user-line strong,.user-company { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.user-number,.user-company,.user-logins { color:#50635a; font-size:.88rem; }
+.user-number { font-variant-numeric:tabular-nums; }
+.user-status { font-size:.85rem; text-transform:capitalize; }
+.user-tools { margin:1.5rem 0; }
+.user-dialog { width:min(34rem,92vw); max-height:85vh; overflow:auto; border:0; padding:0; border-radius:14px; color:#18392e; }
+.user-dialog::backdrop { background:#102a25a8; }
+.portal-shell .user-dialog .panel { margin:0; padding:clamp(1rem,4vw,2rem); border:0; }
+.user-dialog header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.user-dialog header h2 { margin:0; overflow-wrap:anywhere; }
+.user-facts { display:grid; grid-template-columns:max-content 1fr; gap:.45rem 1.2rem; margin:1.3rem 0; }
+.user-facts dt { color:#58695f; }
+.user-facts dd { margin:0; overflow-wrap:anywhere; }
+@media(max-width:650px){.portal-shell button.user-line { grid-template-columns:1.4rem minmax(0,1fr) 4.5rem .6rem; gap:.5rem; padding:.85rem .65rem; }.user-line .user-company,.user-line .user-logins{display:none}}
