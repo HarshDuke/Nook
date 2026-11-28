@@ -189,13 +189,13 @@ async function company(p, name, adminView = false) {
   if (!rows.length) p.append(el("p", "Your shared analyses will appear here."));
   if (name === "Sky Harbour" && ["Sugar Land Regional Airport", "Nashville International Airport"].every(site => rows.some(r => r.site === site))) {
     const study = el("div", null, "study-entry");
-    study.append(el("h2", "How much compute could the hangars support?"), el("p", "Compare two operating campuses across four battery sizes. The study includes the earlier Stewart stress test, financing sensitivities and the full synthetic load data."));
+    study.append(el("h2", "How much compute could the hangars support?"), el("p", "Select an airport, compare four battery scenarios and adjust the economics. The current study uses a PUE of 1.30."));
     for (const [label, path] of [["Open full study ↗", "study.html"], ["Download models and data (ZIP)", "models.zip"]]) {
       const link = el("a", label);
       link.href = "/site-files/" + path;
       study.append(link);
     }
-    p.append(study, el("h3", "Campus summaries"));
+    p.append(study, el("h3", "Earlier campus reports · PUE 1.25"));
   }
   for (const row of rows) {
     p.append(
