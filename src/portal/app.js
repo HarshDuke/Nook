@@ -140,10 +140,9 @@ function overview(panel, openAssessment) {
   panel.querySelector("[data-open-assessment]").onclick = (event) => {
     event.preventDefault();
     openAssessment();
-    window.scrollTo(0, 0);
   };
 }
-function owners(panel, openAssessment) {
+function owners(panel, options) {
   panel.className = "limestone-guide";
   panel.append(document.querySelector("#owner-guide").content.cloneNode(true));
   const comparison = panel.querySelector("#owner-sim");
@@ -170,20 +169,182 @@ function owners(panel, openAssessment) {
     };
   }
 
-  const intake = panel.querySelector(".so-form");
-  const review = intake.querySelector(".so-review");
-  for (const action of panel.querySelectorAll("[data-assess]")) {
-    action.onclick = () => intake.elements.site.focus();
+  wireAssessment(panel, options);
+
+}
+
+function wireAssessment(panel,{preview,member,submissions}) {
+  const section=panel.querySelector("#owner-assess");
+  const fields=section.querySelector("form");
+  const pages=[...fields.querySelectorAll("[data-assessment-step]")];
+  const tabs=[...section.querySelectorAll("[data-go]")];
+  const next=fields.querySelector("#assessment-next"), back=fields.querySelector("#assessment-back");
+  const status=fields.querySelector("[data-status]");
+  const statusText=preview ? "Founder preview. Submissions are disabled." : "";
+  let step=0, busy=false, requestId=crypto.randomUUID();
+  function review() {
+    const area=fields.querySelector("#assessment-review");
+    area.replaceChildren();
+    const f=fields.elements;
+    if(f.capacity.value && f.unit.value && f.peak.value && (f.growth.value==="None planned" || (f.growth.value==="Expansion planned" && f.extra.value))){
+      const capacity=f.capacity.valueAsNumber*(f.unit.value==="MW"?1000:1);
+      const gap=capacity-f.peak.valueAsNumber-(f.growth.value==="Expansion planned"?f.extra.valueAsNumber:0);
+      area.append(el("h3",(Math.abs(gap)/1000).toFixed(2)+" MW "+(gap<0?"above the connection limit":"estimated headroom at peak")),
+        el("p","Based on your reported peak and planned load, before reserve and data center overhead."));
+    }
+    const missing=[];
+    if(!f.capacity.value || !f.unit.value || !f.proof.files.length) missing.push("Utility limit and supporting document");
+    if(!f.interval.files.length) missing.push("A full year of interval readings for battery sizing");
+    if(!f.growth.value || f.growth.value==="Unknown" || (f.growth.value==="Expansion planned" && !f.extra.value)) missing.push("Planned additions to peak demand");
+    if(!f.space.value || !f.meters.value) missing.push("Available space and meter coverage");
+    if(!f.isp.value || !f.fiber.value || f.fiber.value==="Unknown") missing.push("Fiber service and provider");
+    if(!f.zone.value || f.allowed.value!=="Both permitted") missing.push("Zoning and required approvals");
+    if(!f.energyRate.value || !f.demandRate.value) missing.push("Electricity and demand rates for ROI");
+    if(missing.length){
+      const list=el("ul"); list.append(...missing.map(item=>el("li",item)));
+      area.append(el("h3","Items to confirm"),list);
+    }
+    for(const page of pages.slice(0,5)){
+      const details=el("details"), list=el("dl");
+      details.append(el("summary",page.querySelector("h2").textContent),list);
+      for(const input of page.querySelectorAll("[name]")){
+        const value=input.type==="file"?[...input.files].map(f=>f.name).join(", "):input.value.trim();
+        list.append(el("dt",input.labels[0].firstChild.textContent),el("dd",value||"—"));
+      }
+      area.append(details);
+    }
   }
-  intake.oninput = () => { review.hidden = true; };
-  intake.onsubmit = event => {
-    event.preventDefault();
-    const values = [...new FormData(intake).values()].filter(Boolean);
-    review.hidden = false;
-    review.querySelector("p").textContent = values.join(" · ");
-    review.querySelector("button").focus();
+  function show(index,focus=true){
+    step=index;
+    pages.forEach((p,i)=>{p.hidden=i!==index;});
+    tabs.forEach((tab,i)=>i===index?tab.setAttribute("aria-current","step"):tab.removeAttribute("aria-current"));
+    fields.querySelectorAll(".as-bar i").forEach((bar,i)=>bar.classList.toggle("on",i<=index));
+    back.hidden=step===0;
+    next.textContent=step===5?"Submit assessment":step===4?"Review assessment →":"Continue →";
+    next.disabled=preview && step===5;
+    status.textContent=statusText;
+    if(step===5) review();
+    if(focus){
+      const title=pages[index].querySelector("h2");
+      title.tabIndex=-1;
+      title.focus();
+    }
+  }
+  for(const action of panel.querySelectorAll("[data-assess]")) action.onclick=()=>{
+    section.scrollIntoView({block:"start"});
+    section.querySelector("#assessment-heading").focus({preventScroll:true});
   };
-  review.querySelector("button").onclick = () => openAssessment(Object.fromEntries(new FormData(intake)));
+  tabs.forEach((tab,i)=>{tab.onclick=()=>{if(!busy) show(i);};});
+  back.onclick=()=>show(step-1);
+  fields.oninput=()=>{if(!busy) requestId=crypto.randomUUID();};
+  async function advance(){
+    if(busy || (preview && step===5)) return;
+    for(const page of step===5?pages:[pages[step]]){
+      for(const input of page.querySelectorAll("input,select,textarea")){
+        if(!input.checkValidity()){show(pages.indexOf(page)); input.reportValidity();return;}
+      }
+    }
+    if(step<5){show(step+1);return;}
+    const body=new FormData(fields), files=[...body.values()].filter(v=>typeof v!=="string" && v.size);
+    if(files.length>24 || files.reduce((sum,f)=>sum+f.size,0)>18*1024*1024){
+      status.textContent="Use up to 24 files totaling 18 MB.";return;
+    }
+    body.set("requestId",requestId);
+    busy=true; fields.inert=true; status.textContent="Saving your assessment and files…";
+    try {
+      const response=await fetch("/api/portal/assessment",{method:"POST",body});
+      const result=await response.json();
+      if(!response.ok||!result.reference) throw Error(result.error||"Submission failed. Please retry.");
+      fields.replaceChildren(el("h2","Assessment received"),el("p","Nook has your site details and files. We’ll use your contact email for follow-up."),
+        el("p","Reference "+result.reference));
+      for(const tab of tabs) tab.disabled=true;
+      fields.tabIndex=-1;
+    } catch(error){status.textContent=error.message||"Unable to submit. Your entries are still here.";}
+    finally {busy=false;fields.inert=false;if(!fields.contains(next)) fields.focus();}
+  }
+  next.onclick=advance;
+  fields.onsubmit=event=>{event.preventDefault();advance();};
+  show(0,false);
+  if(member){
+    const history=el("details"), list=el("ul");
+    history.append(el("summary","Your submissions"),list);
+    section.append(history);
+    history.ontoggle=async()=>{
+      if(!history.open) return;
+      try{
+        const rows=preview?submissions||[]:await api("mine");
+        list.replaceChildren(...rows.map(row=>el("li",row.site+" · "+row.address)));
+        if(!rows.length) list.append(el("li","No submissions yet."));
+      }catch(error){list.replaceChildren(el("li",error.message));}
+    };
+  }
+}
+
+async function founderAssessments(panel) {
+  panel.append(el("h1","Site assessments"));
+  const list=el("div"), detail=el("section");
+  panel.append(list,detail);
+  async function open(id){
+    const row=await api("assessmentDetail",{id});
+    detail.replaceChildren(el("h2",row.answers.site),el("p",row.status+" · "+row.answers.email));
+    const raw=el("details"), answers=el("dl");
+    raw.append(el("summary","Original answers"),answers);
+    for(const [key,value] of Object.entries(row.answers)) if(value) answers.append(el("dt",key),el("dd",value));
+    detail.append(raw);
+    function download(index,name){
+      const link=el("a",name);
+      link.href="/api/internal/assessmentDownload?"+new URLSearchParams({id,index});
+      const paragraph=el("p");paragraph.append(link);detail.append(paragraph);
+    }
+    row.files.forEach((file,index)=>download(index,file.kind+" · "+file.name));
+    if(row.normalized) download("profile","Download normalized interval data");
+    const report=row.report;
+    if(report){
+      for(const issue of report.gaps) detail.append(el("p",issue));
+      if(report.inputs?.headroomKW!=null) detail.append(el("p","Peak headroom · "+Math.round(report.inputs.headroomKW).toLocaleString()+" kW"));
+      if(report.scenarios.length){
+        detail.append(el("h3","Illustrative project returns"));
+        const usd=n=>n.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
+        table(detail,["Scenario","IT kW","Capital","Annual revenue","Annual cash flow","Annual cash ROI"],report.scenarios.map(s=>[
+          s.name,Math.round(s.itKW).toLocaleString(),s.finance?usd(s.finance.investment):"—",s.finance?usd(s.finance.revenue):"—",
+          s.finance?usd(s.finance.contribution):"—",s.finance?.cashReturn!=null?(100*s.finance.cashReturn).toFixed(1)+"%":"—"
+        ]));
+      }
+      const inputs=el("details");
+      inputs.append(el("summary","Model inputs and assumptions"),el("pre",JSON.stringify({version:report.version,inputs:report.inputs,assumptions:report.assumptions},null,2)));
+      detail.append(inputs);
+    }
+    const settings=el("details"), settingsForm=el("form");
+    settings.append(el("summary","Adjust model inputs"),el("p","Use verified values from site documents. Original answers are retained."),settingsForm);
+    for(const [key,label] of [["capacityKW","Approved connection (kW)"],["futureKW","Planned coincident load (kW)"],
+      ["energyRate","Energy ($/kWh)"],["demandRate","Demand ($/kW/month)"],["gpuHourRate","GPU rental ($/hour)"],["utilizationPct","Billable utilization (%)"]]){
+      const wrap=el("label",label), input=el("input"); input.type="number";input.name=key;input.min="0";input.step="any";
+      input.value=row.overrides?.[key]??""; input.placeholder="Use submitted value or model default";wrap.append(input);settingsForm.append(wrap);
+    }
+    const source=el("label","Source or reason"), note=el("input");note.required=true;note.maxLength=500;source.append(note);settingsForm.append(source);
+    const save=el("button","Save inputs and recalculate");save.type="submit";settingsForm.append(save);
+    settingsForm.onsubmit=async event=>{
+      event.preventDefault();save.disabled=true;
+      try{
+        const overrides=Object.fromEntries([...new FormData(settingsForm)].filter(([,v])=>v!=="").map(([k,v])=>[k,Number(v)]));
+        await api("assessmentSettings",{id,revision:row.revision,overrides,note:note.value});await open(id);
+      }catch(e){message(settingsForm,e.message);}finally{save.disabled=false;}
+    };
+    if(row.overrideNote) settings.append(el("p","Last change · "+row.overrideNote));
+    detail.append(settings);
+    detail.append(button("Refresh results",()=>open(id)),button("Reprocess original data",async()=>{await api("assessmentRetry",{id});await open(id);}));
+  }
+  let cursor=null;
+  async function more(){
+    const page=await api("assessmentList",{cursor});
+    for(const row of page.page) list.append(button(row.site+" · "+row.status,()=>open(row.id)));
+    if(!page.page.length && !cursor) list.append(el("p","No assessments submitted yet."));
+    cursor=page.continueCursor;
+    loadMore.hidden=page.isDone;
+  }
+  const loadMore=button("Load more assessments",more);
+  panel.insertBefore(loadMore,detail);
+  await more();
 }
 
 function compute(panel) {
@@ -191,44 +352,6 @@ function compute(panel) {
   panel.append(document.querySelector("#compute-guide").content.cloneNode(true));
 }
 
-async function assess(p, preview = false, submissions = [], draft = {}) {
-  p.append(el("h1", "Assess Your Site"));
-  const assessment = form(
-    p,
-    [
-      ["site", "Site name", true],
-      ["address", "Address or coordinates", true],
-      ["utility", "Electric utility"],
-      ["connection", "Service capacity, including units"],
-      ["consumption", "Peak demand and interval data available"],
-      ["future", "Planned new loads"],
-      ["internet", "Fiber and internet provider"],
-      ["zoning", "Zoning or permitted use"],
-      ["notes", "Other site details"],
-    ],
-    "Submit site",
-    async (d) => {
-      if (preview) return;
-      await api("submit", d);
-      p.replaceChildren();
-      await assess(p);
-      p.prepend(el("p", "Site submitted."));
-    },
-  );
-  const defaults = {site: draft.site, address: draft.location, utility: draft.utility,
-    connection: draft.power, notes: draft.type && "Site type: " + draft.type};
-  for (const [field, value] of Object.entries(defaults)) {
-    if (value) assessment.elements[field].value = value;
-  }
-  if (preview) {
-    p.querySelectorAll("input, button, select").forEach(field => field.disabled = true);
-  }
-  p.append(el("h3", "Your submissions"));
-  for (const row of preview ? submissions : await api("mine"))
-    p.append(
-      el("p", row.site + " · " + row.address + " · " + date(row._creationTime)),
-    );
-}
 function siteHeading(panel,name,preview) {
   const header=el("div",null,"site-heading");
   const trigger=button("Add sites",()=>openSiteForm(panel,preview));
@@ -776,29 +899,12 @@ function viewerHome({company:org, member, previewRows, submissions, identity}) {
   header.append(nav);
   const preview = Array.isArray(previewRows);
   let links;
-  function showAssessment(draft = {}) {
-    if (!member && !preview) {
-      if (draft.site) {
-        try {
-          sessionStorage.setItem("nook-site-assessment", JSON.stringify(draft));
-        } catch { /* The full form also works when browser storage is unavailable. */ }
-      }
-      return location.assign("/submit-site");
-    }
-    const panel = el("section",null,"panel workspace-page");
-    root.replaceChildren(panel);
-    if (!member && preview) {
-      panel.append(document.querySelector("#public-intake-preview").content.cloneNode(true));
-      for (const field of panel.querySelectorAll("input, select, textarea, button")) field.disabled = true;
-      panel.querySelector("form").onsubmit = event => event.preventDefault();
-      return;
-    }
-    assess(panel,preview,submissions,draft).catch(e=>message(panel,e.message));
-    window.scrollTo(0,0);
+  function showAssessment() {
+    root.querySelector("[data-assess]")?.click();
   }
   const tabs = [
     {key:"what-is-nook",label:"What is Nook", nav, show:p=>overview(p,()=>{links.get("site-owners").click(); showAssessment();})},
-    {key:"site-owners",label:"Site Owners", nav, show:p=>owners(p,showAssessment)},
+    {key:"site-owners",label:"Site Owners", nav, show:p=>owners(p,{preview,member,submissions})},
     {key:"want-compute",label:"Want compute?",nav,show:compute},
   ];
   if (org) {
@@ -865,6 +971,7 @@ function founderHome(me) {
     ["accounts", ["Accounts", accounts]],
     ["users", ["Users", admin]],
     ["view-as", ["View as", viewAs]],
+    ["assessments", ["Site assessments", founderAssessments]],
     ["activity", ["Activity Log", activity]],
   ]);
   for (const [key, [label]] of sections) {

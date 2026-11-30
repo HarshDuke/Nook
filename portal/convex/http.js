@@ -1,3 +1,4 @@
+import { acceptAssessment } from './assessmentHttp';
 import {
   httpRouter,
   httpActionGeneric,
@@ -66,6 +67,20 @@ const handler = httpActionGeneric(async (ctx, req) => {
   if ((op === "google" || op === "callback") && (!client || !secret))
     return redirect(origin + "/login?error=google&reason=provider");
   const prior = await hash(read(req, "session"));
+  if (!internal && op==="assessment" && req.method==="POST") {
+    if(req.headers.get("origin")!==origin) return response({error:"Invalid request"},403);
+    return acceptAssessment(ctx,req,prior);
+  }
+  if(internal && op==="assessmentDownload" && req.method==="GET"){
+    try {
+      const input={id:url.searchParams.get("id"),index:url.searchParams.get("index")};
+      const file=await ctx.runMutation(ref("portal"),{op:"assessmentFile",input,digest:prior,internal:true});
+      const blob=await ctx.storage.get(file.blob);
+      if(!blob) return response({error:"File unavailable"},404);
+      return new Response(blob,{headers:{"Content-Type":"application/octet-stream","X-Content-Type-Options":"nosniff",
+        "Cache-Control":"private, no-store","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(file.name)}});
+    } catch { return response({error:"Founder access required"},403); }
+  }
   if (
     req.method === "POST" &&
     (req.headers.get("origin") !== origin ||

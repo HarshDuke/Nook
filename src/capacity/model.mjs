@@ -157,7 +157,7 @@ export function analyze(data,p,{includeTraces=true}={}){
     if(annual){delayedValue=-(dcCapex+battCapex+p.alternative)*df(delayYears);for(let m=p.delay+1;m<=p.years*12;m++)delayedValue+=cash/12*df(m/12);if(p.refreshYear+delayYears<=p.years)delayedValue-=refresh*df(p.refreshYear+delayYears);let nowMonthly=-initial;for(let m=1;m<=p.years*12;m++)nowMonthly+=cash/12*df(m/12);if(p.refreshYear<=p.years)nowMonthly-=refresh*df(p.refreshYear);speedAdvantage=nowMonthly-delayedValue;}
     const cycles=usable>0?result.dispatch.discharge/Math.sqrt(p.efficiency/100)/usable:0;
     if(!includeTraces)result.dispatch.rows=undefined;
-    return {name,power,duration,energy,usable,facility,it,firmFacility:firm.facility,firmIT:firm.facility/p.pue,...result,energyExtra,bill,battCapex,dcCapex,initial,revenue,cash,residual,speedAdvantage,cycles};
+    return {name,power,duration,energy,usable,facility,it,firmFacility:firm.facility,firmIT:firm.facility/p.pue,...result,energyExtra,demandIncrement,bill,battCapex,dcCapex,initial,revenue,cash,residual,speedAdvantage,cycles};
   });
   return {annual,hours,days,adjusted,available,minRaw,scenarios,p,source:data.source,synthetic:data.synthetic,assumedDates:data.assumedDates,scale};
 }
