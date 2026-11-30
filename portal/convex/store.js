@@ -1,5 +1,5 @@
 import { internalMutationGeneric as mutation } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { founderEmails, canManage, canReadReport, emailKey, validSession, original, mirror, previousMirrorName, accountName, studySource } from "./policy";
 const DAY = 86400000;
 function clean(v, n = 500) {
@@ -86,6 +86,7 @@ export const google = mutation({
     name: v.string(),
     subject: v.string(),
     prior: v.string(),
+    intent: v.optional(v.union(v.literal("signin"), v.literal("link"))),
     fresh: v.string(),
   },
   handler: async ({ db }, a) => {
@@ -95,8 +96,11 @@ export const google = mutation({
     let p = alias
       ? await db.get(alias.person)
       : await by(db, "people", "email", email);
-    if (prior && prior.person._id !== p?._id)
-      throw Error("Use the invited Google account.");
+    // A normal sign-in selects the verified Google identity independently of
+    // any remembered code session. Linking an invitation must match its person.
+    if (a.intent === "link" && !prior) throw new ConvexError("invite_expired");
+    if (a.intent !== "signin" && prior && prior.person._id !== p?._id)
+      throw new ConvexError("invited_account");
 
     if (!p) {
 
@@ -117,7 +121,7 @@ export const google = mutation({
         p.role === "admin" || ["declined", "revoked"].includes(p.status) ||
         ((alias || p).subject && (alias || p).subject !== a.subject)
       )
-        throw Error("Access unavailable");
+        throw new ConvexError("account_unavailable");
       if (alias) await db.patch(alias._id, { subject: a.subject });
       else await db.patch(p._id, { subject: a.subject, name: a.name });
     }
@@ -137,7 +141,7 @@ export const founderLogin = mutation({
   args: { email: v.string(), subject: v.string(), name: v.string(), fresh: v.string() },
   handler: async ({ db }, { email, subject, name, fresh }) => {
     const address = emailKey(email);
-    if (!subject || !founderEmails.has(address)) throw Error("Founder access required");
+    if (!subject || !founderEmails.has(address)) throw new ConvexError("account_unavailable");
     let person = await by(db, "people", "founderSubject", subject);
     if (!person) {
       const id = await db.insert("people", {
@@ -146,7 +150,7 @@ export const founderLogin = mutation({
       });
       person = await db.get(id);
     }
-    if (person.status !== "approved") throw Error("Founder access disabled");
+    if (person.status !== "approved") throw new ConvexError("account_unavailable");
     await issue(db, person, fresh, true, address);
   },
 });
@@ -188,7 +192,11 @@ export const portal = mutation({
   args: { digest: v.string(), op: v.string(), input: v.any(), internal: v.optional(v.boolean()) },
   handler: async ({ db }, a) => {
     const ctx = await context(db, a.digest);
-    if (!ctx) throw Error("Sign in required");
+    if (!ctx) {
+      if (a.op === "logout") return true;
+      if (a.op === "me") throw new ConvexError("signed_out");
+      throw Error("Sign in required");
+    }
     let p = ctx.person;
     const s = ctx.session,
       i = a.input;

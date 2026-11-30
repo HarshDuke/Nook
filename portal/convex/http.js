@@ -59,10 +59,12 @@ const handler = httpActionGeneric(async (ctx, req) => {
   const origin = internal ? "https://internal.nookinfra.com" : process.env.PORTAL_ORIGIN,
     client = process.env.WORKOS_CLIENT_ID,
     secret = process.env.WORKOS_API_KEY;
-  if (!process.env.PORTAL_ORIGIN || !origin || !client || !secret)
+  if (!process.env.PORTAL_ORIGIN || !origin)
     return response({ error: "Portal setup is pending." }, 503);
   const url = new URL(req.url),
     op = url.pathname.split("/").pop();
+  if ((op === "google" || op === "callback") && (!client || !secret))
+    return redirect(origin + "/login?error=google&reason=provider");
   const prior = await hash(read(req, "session"));
   if (
     req.method === "POST" &&
@@ -71,7 +73,8 @@ const handler = httpActionGeneric(async (ctx, req) => {
   )
     return response({ error: "Invalid request" }, 403);
   if (req.method === "GET" && op === "google") {
-    const state = (internal ? "founder." : "") + random(),
+    const flow = internal ? "founder" : url.searchParams.get("intent") === "link" ? "link" : "signin";
+    const state = flow + "." + random(),
       auth = new URL("https://api.workos.com/user_management/authorize");
     auth.search = new URLSearchParams({
       client_id: client,
@@ -92,16 +95,19 @@ const handler = httpActionGeneric(async (ctx, req) => {
       const dest = new URL("https://internal.nookinfra.com/api/internal/callback");
       dest.searchParams.set("state", incoming);
       dest.searchParams.set("code", url.searchParams.get("code") || "");
+      if (url.searchParams.get("error") === "access_denied") dest.searchParams.set("error", "access_denied");
       return redirect(dest.href);
     }
     const state = read(req, "state");
-    const fail = () => redirect(origin + "/login?error=google");
-    if (
-      !state || internal !== state.startsWith("founder.") ||
-      state !== url.searchParams.get("state") ||
-      !url.searchParams.get("code")
-    )
-      return fail();
+    function fail(reason) {
+      console.warn("Nook Google sign-in", {portal: internal ? "founder" : "customer", reason});
+      return redirect(origin + "/login?error=google&reason=" + reason);
+    }
+    if (!state || internal !== state.startsWith("founder.") || state !== incoming)
+      return fail("expired");
+    if (!url.searchParams.get("code"))
+      return fail(url.searchParams.get("error") === "access_denied" ? "cancelled" : "incomplete");
+    let stage = "provider";
     try {
       const exchange = await fetch(
         "https://api.workos.com/user_management/authenticate",
@@ -116,23 +122,27 @@ const handler = httpActionGeneric(async (ctx, req) => {
           }),
         },
       );
-      if (!exchange.ok) return fail();
+      if (!exchange.ok) return fail("provider");
       const { user } = await exchange.json();
-      if (!user?.email_verified || !user.email || !user.id) return fail();
+      if (user?.email_verified !== true || !user.email || !user.id) return fail("unverified");
+      stage = "service";
       const token = random();
       await ctx.runMutation(ref(internal ? "founderLogin" : "google"), {
         email: user.email,
         name: [user.first_name, user.last_name].filter(Boolean).join(" "),
         subject: user.id,
         ...(internal ? {} : { prior }),
+        ...(!internal && state.startsWith("signin.") ? {intent:"signin"} : {}),
+        ...(!internal && state.startsWith("link.") ? {intent:"link"} : {}),
         fresh: await hash(token),
       });
       const result = redirect(origin + "/portal");
       result.headers.append("Set-Cookie", cookie("session", token, 604800));
       result.headers.append("Set-Cookie", cookie("state", "", 0));
       return result;
-    } catch {
-      return fail();
+    } catch (err) {
+      const known = ["account_unavailable", "invite_expired", "invited_account"];
+      return fail(known.includes(err?.data) ? err.data : stage);
     }
   }
   if (req.method !== "POST") return response({ error: "Unknown route" }, 404);
@@ -161,6 +171,7 @@ const handler = httpActionGeneric(async (ctx, req) => {
         "Set-Cookie",
         cookie("session", token, legacy ? 1800 : 604800),
       );
+      result.headers.append("Set-Cookie", cookie("state", "", 0));
       return result;
     }
     const code = ["invite", "issueCode", "createNamed"].includes(op)
@@ -176,10 +187,16 @@ const handler = httpActionGeneric(async (ctx, req) => {
     const result = response(
       code ? { code: code.match(/.{1,4}/g).join("-") } : data,
     );
-    if (op === "logout")
+    if (op === "logout") {
       result.headers.append("Set-Cookie", cookie("session", "", 0));
+      result.headers.append("Set-Cookie", cookie("state", "", 0));
+    }
     return result;
-  } catch {
+  } catch (err) {
+    if (op === "me") {
+      if (err?.data === "signed_out") return response({error:"Sign in required."}, 401);
+      return response({error:"Nook could not load your account. Please retry."}, 503);
+    }
     return response(
       {
         error:

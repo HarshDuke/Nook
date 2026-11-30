@@ -61,3 +61,5 @@ jobs:
           curl -fsS -o /dev/null -D "$RUNNER_TEMP/oauth" https://internal.nookinfra.com/api/internal/google
           grep -Eiq '^location: https://api\.workos\.com/user_management/authorize\?' "$RUNNER_TEMP/oauth"
           test "$(curl -sS -X POST -H 'Origin: https://app.nookinfra.com' -H 'Content-Type: application/json' --data '{}' -o /dev/null -w '%{http_code}' https://app.nookinfra.com/api/portal/adminCode)" = 403
+      - name: Verify the customer login from nookinfra.com
+        run: node scripts/verify-customer-login.mjs
