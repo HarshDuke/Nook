@@ -182,6 +182,18 @@ function wireAssessment(panel,{preview,member,submissions}) {
   const status=fields.querySelector("[data-status]");
   const statusText=preview ? "Founder preview. Submissions are disabled." : "";
   let step=0, busy=false, requestId=crypto.randomUUID();
+  for(const group of fields.querySelectorAll("[data-other-for]")){
+    const select=fields.elements[group.dataset.otherFor];
+    const input=group.querySelector("input");
+    function sync(){
+      const active=select.value==="Other";
+      group.hidden=!active;
+      input.disabled=!active;
+      input.required=active;
+    }
+    select.addEventListener("change",sync);
+    sync();
+  }
   function review() {
     const area=fields.querySelector("#assessment-review");
     area.replaceChildren();
@@ -207,7 +219,7 @@ function wireAssessment(panel,{preview,member,submissions}) {
     for(const page of pages.slice(0,5)){
       const details=el("details"), list=el("dl");
       details.append(el("summary",page.querySelector("h2").textContent),list);
-      for(const input of page.querySelectorAll("[name]")){
+      for(const input of page.querySelectorAll("[name]:enabled")){
         const value=input.type==="file"?[...input.files].map(f=>f.name).join(", "):input.value.trim();
         list.append(el("dt",input.labels[0].firstChild.textContent),el("dd",value||"—"));
       }

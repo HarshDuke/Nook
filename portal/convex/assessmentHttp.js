@@ -1,7 +1,7 @@
 import { makeFunctionReference } from 'convex/server';
 const ref=name=>makeFunctionReference('assessments:'+name);
 const maxBytes=18*1024*1024;
-const names=new Set('site type address space control layout utility meters capacity unit basis voltage peak period tariff timezone growth extra schedule onsite isp fiber speed second network zone jurisdiction allowed parcel limits contact email energyRate demandRate'.split(' '));
+const names=new Set('site type typeOther address space control controlOther layout utility meters capacity unit basis voltage peak period tariff timezone growth extra schedule onsite isp fiber speed second network zone jurisdiction allowed parcel limits contact email energyRate demandRate'.split(' '));
 const uploads=new Set(['plan','proof','interval','bills','zdocs']);
 const json=(body,status)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export async function acceptAssessment(ctx,request,digest){
@@ -23,6 +23,11 @@ export async function acceptAssessment(ctx,request,digest){
         return json({error:'Use up to 24 files totaling 18 MB.'},400);
       incoming.push({kind:key,file:value});
     }
+  }
+  for(const [key,label] of [['type','site type'],['control','relationship to the property']]){
+    const detail=key+'Other';
+    if(answers[key]!=='Other') delete answers[detail];
+    else if(!answers[detail]?.trim()) return json({error:'Please describe your '+label+'.'},400);
   }
   const requestId=form.get('requestId');
   if(!/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(requestId)||!answers.site?.trim()||!answers.address?.trim()||

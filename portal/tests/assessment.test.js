@@ -10,12 +10,13 @@ test('guest assessment stores raw evidence once, dispatches analysis and protect
   try {
     const t=convexTest(schema,modules), id=crypto.randomUUID();
     const csv=['timestamp,load_kw',...Array.from({length:8760},(_,i)=>new Date(Date.UTC(2025,0,1,i)).toISOString()+',6000')].join('\n');
-    function submit(site='Test facility'){
+    function submit(site='Test facility',detail='Bus depot'){
       const body=new FormData();
-      for(const [k,v] of Object.entries({site,address:'Sample street',email:'owner@example.test',consent:'yes',requestId:id,capacity:'10',unit:'MW',growth:'None planned',energyRate:'0.12',demandRate:'0'})) body.append(k,v);
+      for(const [k,v] of Object.entries({site,type:'Other',typeOther:detail,control:'Owner',controlOther:'stale value',address:'Sample street',email:'owner@example.test',consent:'yes',requestId:id,capacity:'10',unit:'MW',growth:'None planned',energyRate:'0.12',demandRate:'0'})) body.append(k,v);
       body.append('interval',new Blob([csv],{type:'text/csv'}),'meter.csv');
       return t.fetch('/api/portal/assessment',{method:'POST',headers:{Origin:origin},body});
     }
+    expect((await submit('Test facility','  ')).status).toBe(400);
     const first=await submit();
     expect(first.status).toBe(201);
     const {reference}=await first.json();
@@ -29,6 +30,8 @@ test('guest assessment stores raw evidence once, dispatches analysis and protect
     expect(row.report.scenarios[0].finance.cashReturn).toBeTypeOf('number');
     expect(row.profile).toBeTruthy();
     expect(row.files[0].name).toBe('meter.csv');
+    expect(row.answers.typeOther).toBe('Bus depot');
+    expect(row.answers.controlOther).toBeUndefined();
     expect(row.answers.email).toBe('owner@example.test');
     const read=await t.fetch('/api/internal/assessmentDownload?id='+reference+'&index=0');
     expect(read.status).toBe(403);

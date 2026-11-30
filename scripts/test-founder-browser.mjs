@@ -33,6 +33,7 @@ try {
         if(op==='assessment'){
           const body=await new Response(req.postDataBuffer(),{headers:{'content-type':req.headers()['content-type']}}).formData();
           assert.equal(body.get('site'),'Harbor Cold Storage');
+          assert.equal(body.get('typeOther'),'Bus depot');
           assert.equal(body.get('interval').name,'meter.csv');
           return route.fulfill({json:{reference:'test-reference'}});
         }
@@ -128,6 +129,17 @@ try {
     await page.getByRole('button',{name:'Your site',exact:true}).click();
     assert.ok(await page.locator('#assessment-heading').evaluate(field=>field===document.activeElement));
     await page.locator('#assessment-site').fill('Harbor Cold Storage');
+    const type=page.getByLabel('Site type',{exact:true}), other=page.locator('#assessment-type-other');
+    await type.selectOption('Other');
+    assert.ok(await other.isVisible());
+    assert.ok(await other.evaluate(input=>!input.checkValidity()));
+    await other.fill('Bus depot');
+    await type.selectOption('Warehouse');
+    assert.ok(await other.isDisabled());
+    await type.selectOption('Other');
+    await page.getByRole('button',{name:/Utility & capacity/}).click();
+    assert.equal(await page.getByLabel('Power unit').inputValue(),'MW');
+    await page.getByRole('button',{name:/Site & location/}).click();
     await page.locator('#assessment-address').fill('Boston, MA');
     await page.getByRole('button',{name:/Usage & expansion/}).click();
     await page.locator('#assessment-interval').setInputFiles({name:'meter.csv',mimeType:'text/csv',buffer:Buffer.from('timestamp,load_kw')});
