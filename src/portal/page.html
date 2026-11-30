@@ -25,7 +25,7 @@
 <div><dt>Expanded service</dt><dd>Sites where a utility upgrade or new substation connection can support more load.</dd></div>
 </dl></section>
 </template>
-<script src="/portal.js?v=site-owners" defer></script>
+<script src="/portal.js?v=site-assessment" defer></script>
 
 <template id="owner-guide">
   <div class="limestone-wrap site-owner">
@@ -49,7 +49,7 @@
     </section>
     <section class="so-sim" id="owner-sim">
       <div class="so-simhead">
-        <h2>Your site, with Nook.</h2>
+        <h2><button type="button" class="so-title-link" data-assess>Your site</button>, with Nook.</h2>
         <div class="so-switch" role="group" aria-label="Compare site configurations">
           <button type="button" data-mode="off" aria-pressed="false">
             Without Nook
@@ -215,6 +215,7 @@
         </figure>
       </div>
       <p class="so-note" id="owner-note">At the brief peak, compute can turn down. A charged battery can cover the spike and support the extra band, within its power and runtime limits.</p>
+      <button type="button" class="so-btn so-chart-assess" data-assess>Assess your site ↓</button>
     </section>
     <section class="so-benefits">
       <div class="so-photo">
@@ -237,69 +238,306 @@
       </div>
     </section>
     <section class="so-start" id="owner-assess">
-      <h2>How to get started</h2>
-      <div class="so-onboard">
-        <ol class="so-steps">
-          <li>
-            <b>01</b>
-            <button type="button" class="so-step-action" data-assess>
-              Assess your site ↘
-            </button>
-          </li>
-          <li>
-            <b>02</b>
-            Review your site plan
-          </li>
-          <li>
-            <b>03</b>
-            Host Nook and earn revenue
-          </li>
-        </ol>
-        <form class="so-form" aria-label="Site assessment">
-          <div class="so-inputs">
-            <label>
-              Site name
-              <input id="owner-site" name="site" maxlength="150" required autocomplete="organization" placeholder="Facility name">
-            </label>
-            <label>
-              Location
-              <input name="location" maxlength="200" required placeholder="City and state">
-            </label>
-            <div>
-              <label for="owner-site-type">Site type</label>
-              <select id="owner-site-type" name="type">
-                <option value="">Select site type</option>
-                <option>Warehouse</option>
-                <option>Cold storage</option>
-                <option>Manufacturing</option>
-                <option>Retail</option>
-                <option>Airport or hangar</option>
-                <option>Other</option>
-              </select>
-            </div>
-            <label>
-              Electric utility
-              <input maxlength="300" name="utility" placeholder="Utility name">
-            </label>
-            <label class="so-wide">
-              Connection size, if known
-              <input maxlength="300" name="power" placeholder="e.g. 10 MW">
-            </label>
-          </div>
-          <button type="submit" class="so-btn">
-            Review site details
-            <span>
-              →
-            </span>
-          </button>
-          <div class="so-review" hidden>
-            <p role="status">
-            </p>
-            <button type="button" class="so-btn" data-continue>
-              Continue to full assessment →
-            </button>
-          </div>
-        </form>
+      <h2 tabindex="-1" id="assessment-heading">Assess your site</h2>
+      <p class="so-journey">Assess your site <span>→</span> Review your site plan <span>→</span> Host Nook and earn revenue</p>
+      <div class="assessment-layout">
+<aside>
+<nav aria-label="Assessment sections">
+<button type="button" data-go="0">
+<i>01</i>Site & location<span>↗</span>
+</button>
+<button type="button" data-go="1">
+<i>02</i>Utility & capacity<span>↗</span>
+</button>
+<button type="button" data-go="2">
+<i>03</i>Usage & expansion<span>↗</span>
+</button>
+<button type="button" data-go="3">
+<i>04</i>Internet & fiber<span>↗</span>
+</button>
+<button type="button" data-go="4">
+<i>05</i>Zoning & permissions<span>↗</span>
+</button>
+<button type="button" data-go="5">
+<i>✓</i>Review assessment<span>↗</span>
+</button>
+</nav>
+</aside>
+<form class="as-assess-pane" aria-label="Site assessment" novalidate>
+<div class="as-bar" aria-hidden="true">
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+</div>
+<section data-assessment-step="0" >
+<div class="as-kicker">SITE ASSESSMENT <span>/</span> 01 OF 05</div>
+<h2>Where is your site?</h2>
+<p>Identify the property and available space. You can attach up to 24 files totaling 18 MB across the assessment.</p>
+<div class="as-grid">
+<div class="as-field">
+<label for="assessment-site">Site name <small>required</small>
+</label>
+<input id="assessment-site" name="site" required type="text" placeholder="e.g. Sugar Land hangar campus" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-type">Site type</label>
+<select id="assessment-type" name="type">
+<option value="">Select an option</option>
+<option>Aircraft hangar</option>
+<option>Cold storage</option>
+<option>Warehouse</option>
+<option>Industrial facility</option>
+<option>Commercial property</option>
+<option>Other</option>
+</select>
+</div>
+<div class="as-field as-wide">
+<label for="assessment-address">Street address, map link or coordinates <small>required</small>
+</label>
+<input id="assessment-address" name="address" required type="text" placeholder="Street, city, state and ZIP, or a map pin" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-space">Available space</label>
+<input id="assessment-space" name="space" type="text" placeholder="e.g. 0.8 acres outside, next to the service yard" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-control">Control of the property</label>
+<select id="assessment-control" name="control">
+<option value="">Select an option</option>
+<option>Owner</option>
+<option>Tenant</option>
+<option>Operator on behalf of owner</option>
+<option>Other</option>
+<option>Unknown</option>
+</select>
+</div>
+<div class="as-field as-wide">
+<label for="assessment-layout">Site layout and access</label>
+<textarea id="assessment-layout" name="layout" placeholder="Where could equipment sit? Include truck access, nearby electrical equipment or access restrictions." maxlength="3000">
+</textarea>
+</div>
+<div class="as-field as-wide">
+<label for="assessment-plan">Site plan or marked aerial photo</label>
+<input id="assessment-plan" name="plan" type="file" multiple>
+</div>
+</div>
+</section>
+<section data-assessment-step="1" hidden>
+<div class="as-kicker">SITE ASSESSMENT <span>/</span> 02 OF 05</div>
+<h2>How much power can the site draw?</h2>
+<p>Use the utility-approved import limit for the same meters covered by your usage data.</p>
+<div class="as-grid">
+<div class="as-field">
+<label for="assessment-utility">Electric utility</label>
+<input id="assessment-utility" name="utility" type="text" placeholder="Distribution utility" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-meters">Meter coverage</label>
+<input id="assessment-meters" name="meters" type="text" placeholder="e.g. One main meter for all hangars" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-capacity">Connection capacity</label>
+<input id="assessment-capacity" name="capacity" type="number" placeholder="e.g. 10" min="0" step="any">
+</div>
+<div class="as-field">
+<label for="assessment-unit">Capacity unit</label>
+<select id="assessment-unit" name="unit">
+<option value="">Select an option</option>
+<option>MW</option>
+<option>kW</option>
+</select>
+</div>
+<div class="as-field">
+<label for="assessment-basis">Source of capacity</label>
+<select id="assessment-basis" name="basis">
+<option value="">Select an option</option>
+<option>Utility-confirmed import limit</option>
+<option>Service agreement</option>
+<option>Equipment rating only</option>
+<option>Owner estimate</option>
+<option>Unknown</option>
+</select>
+</div>
+<div class="as-field">
+<label for="assessment-voltage">Service voltage, if known</label>
+<input id="assessment-voltage" name="voltage" type="text" placeholder="e.g. 13.2 kV" maxlength="3000">
+</div>
+<div class="as-field as-wide">
+<label for="assessment-proof">Capacity documents</label>
+<input id="assessment-proof" name="proof" type="file" multiple>
+<small>Attach the utility service agreement or capacity letter. A one-line diagram can also help establish which equipment serves the site.</small>
+</div>
+</div>
+</section>
+<section data-assessment-step="2" hidden>
+<div class="as-kicker">SITE ASSESSMENT <span>/</span> 03 OF 05</div>
+<h2>How does demand change over time?</h2>
+<p>A full year of interval data lets Nook test battery charging and discharging through actual peaks.</p>
+<div class="as-grid">
+<div class="as-field as-wide">
+<label for="assessment-interval">12–24 months of interval data</label>
+<input id="assessment-interval" name="interval" type="file" multiple>
+<small>For automatic modeling, upload hourly or 15-minute CSVs covering the same meters. Use timestamp (with UTC offset) and load_kw, load_mw, or load_kwh columns. Other formats can be reviewed manually.</small>
+</div>
+<div class="as-field as-wide">
+<label for="assessment-bills">Last 12 months of electric bills</label>
+<input id="assessment-bills" name="bills" type="file" multiple>
+<small>Include demand, monthly peak kW, rate class and charges. Bills support a first pass when interval data is unavailable.</small>
+</div>
+<div class="as-field">
+<label for="assessment-peak">Highest measured demand (kW)</label>
+<input id="assessment-peak" name="peak" type="number" placeholder="e.g. 6,000" min="0" step="any">
+</div>
+<div class="as-field">
+<label for="assessment-period">Peak measurement period</label>
+<input id="assessment-period" name="period" type="text" placeholder="e.g. January–December 2025" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-tariff">Utility rate class or tariff</label>
+<input id="assessment-tariff" name="tariff" type="text" placeholder="As printed on the bill" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-energyRate">Energy price ($/kWh)</label>
+<input id="assessment-energyRate" name="energyRate" type="number" min="0" max="10" step="any" placeholder="e.g. 0.12">
+</div>
+<div class="as-field">
+<label for="assessment-demandRate">Demand charge ($/kW/month)</label>
+<input id="assessment-demandRate" name="demandRate" type="number" min="0" max="1000" step="any" placeholder="Enter 0 if none">
+</div>
+<div class="as-field">
+<label for="assessment-timezone">Meter time zone</label>
+<input id="assessment-timezone" name="timezone" type="text" placeholder="e.g. America/Chicago" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-growth">Planned new loads</label>
+<select id="assessment-growth" name="growth">
+<option value="">Select an option</option>
+<option>None planned</option>
+<option>Expansion planned</option>
+<option>Unknown</option>
+</select>
+</div>
+<div class="as-field">
+<label for="assessment-extra">Additional coincident peak (kW)</label>
+<input id="assessment-extra" name="extra" type="number" placeholder="e.g. 500" min="0" step="any">
+<small>Expected additional demand at the existing peak.</small>
+</div>
+<div class="as-field as-wide">
+<label for="assessment-schedule">Operating schedule and upcoming changes</label>
+<textarea id="assessment-schedule" name="schedule" placeholder="Operating hours, seasonal peaks, new equipment and expected start dates." maxlength="3000">
+</textarea>
+</div>
+<div class="as-field as-wide">
+<label for="assessment-onsite">On-site generation or storage</label>
+<input id="assessment-onsite" name="onsite" type="text" placeholder="Solar, batteries or generators. Note whether they sit behind these meters." maxlength="3000">
+</div>
+</div>
+</section>
+<section data-assessment-step="3" hidden>
+<div class="as-kicker">SITE ASSESSMENT <span>/</span> 04 OF 05</div>
+<h2>What connectivity reaches the site?</h2>
+<p>Identify the existing connection and where fiber could enter the property.</p>
+<div class="as-grid">
+<div class="as-field">
+<label for="assessment-isp">Internet provider</label>
+<input id="assessment-isp" name="isp" type="text" placeholder="Provider name" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-fiber">Fiber availability</label>
+<select id="assessment-fiber" name="fiber">
+<option value="">Select an option</option>
+<option>Connected to the building</option>
+<option>At the property boundary</option>
+<option>Nearby</option>
+<option>No known fiber</option>
+<option>Unknown</option>
+</select>
+</div>
+<div class="as-field">
+<label for="assessment-speed">Current service speed</label>
+<input id="assessment-speed" name="speed" type="text" placeholder="e.g. 1 Gbps symmetric" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-second">Second provider or diverse route</label>
+<input id="assessment-second" name="second" type="text" placeholder="Provider or route, if known" maxlength="3000">
+</div>
+<div class="as-field as-wide">
+<label for="assessment-network">Connection details</label>
+<textarea id="assessment-network" name="network" placeholder="Building entry point, provider contact or a recent fiber quote." maxlength="3000">
+</textarea>
+</div>
+</div>
+</section>
+<section data-assessment-step="4" hidden>
+<div class="as-kicker">SITE ASSESSMENT <span>/</span> 05 OF 05</div>
+<h2>What uses are allowed here?</h2>
+<p>Capture the local rules and any owner, landlord or airport approvals that may apply.</p>
+<div class="as-grid">
+<div class="as-field">
+<label for="assessment-zone">Zoning designation</label>
+<input id="assessment-zone" name="zone" type="text" placeholder="e.g. Light industrial, district I-1" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-jurisdiction">Permitting jurisdiction</label>
+<input id="assessment-jurisdiction" name="jurisdiction" type="text" placeholder="City, county or airport authority" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-allowed">Data center and battery use</label>
+<select id="assessment-allowed" name="allowed">
+<option value="">Select an option</option>
+<option>Both permitted</option>
+<option>Conditional approval required</option>
+<option>One or both restricted</option>
+<option>Unknown</option>
+</select>
+</div>
+<div class="as-field">
+<label for="assessment-parcel">Zoning map, parcel ID or ordinance link</label>
+<input id="assessment-parcel" name="parcel" type="text" placeholder="Parcel number or URL" maxlength="3000">
+</div>
+<div class="as-field as-wide">
+<label for="assessment-limits">Restrictions or approvals</label>
+<textarea id="assessment-limits" name="limits" placeholder="Lease conditions, setbacks, noise limits, floodplain, or approvals already obtained." maxlength="3000">
+</textarea>
+</div>
+<div class="as-field as-wide">
+<label for="assessment-zdocs">Zoning or approval documents</label>
+<input id="assessment-zdocs" name="zdocs" type="file" multiple>
+</div>
+<div class="as-field">
+<label for="assessment-contact">Site contact</label>
+<input id="assessment-contact" name="contact" type="text" placeholder="Name and role" maxlength="3000">
+</div>
+<div class="as-field">
+<label for="assessment-email">Contact email <small>required</small>
+</label>
+<input id="assessment-email" name="email" required type="email" placeholder="name@company.com">
+</div>
+</div>
+</section>
+<section data-assessment-step="5" hidden>
+<div class="as-kicker">SITE ASSESSMENT / REVIEW</div>
+<h2>Review your site</h2>
+<div id="assessment-review">
+</div>
+<label class="as-assessment-consent">
+<input name="consent" type="checkbox" required value="yes"> I agree that Nook may store these details and contact me about this site. <a href="/privacy" target="_blank" rel="noopener">Privacy notice</a>
+</label>
+</section>
+<div class="as-actions">
+<button class="as-back" type="button" id="assessment-back">← Back</button>
+<button class="as-primary" type="button" id="assessment-next">Continue →</button>
+</div>
+<p data-status role="status">
+</p>
+</form>
       </div>
     </section>
   </div>

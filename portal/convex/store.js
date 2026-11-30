@@ -1,4 +1,4 @@
-import { internalMutationGeneric as mutation } from "convex/server";
+import { internalMutationGeneric as mutation, makeFunctionReference } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { founderEmails, canManage, canReadReport, emailKey, validSession, original, mirror, previousMirrorName, accountName, studySource } from "./policy";
 const DAY = 86400000;
@@ -74,7 +74,7 @@ async function issue(db, p, digest, verified, founderEmail, googleEmail) {
     await log(db, p._id, "Signed in");
   }
 }
-async function context(db, digest) {
+export async function context(db, digest) {
   if (!digest) return null;
   const session = await by(db, "sessions", "digest", digest);
   const person = session && (await db.get(session.person));
@@ -190,7 +190,7 @@ export const redeem = mutation({
 });
 export const portal = mutation({
   args: { digest: v.string(), op: v.string(), input: v.any(), internal: v.optional(v.boolean()) },
-  handler: async ({ db }, a) => {
+  handler: async ({ db, scheduler }, a) => {
     const ctx = await context(db, a.digest);
     if (!ctx) {
       if (a.op === "logout") return true;
@@ -289,6 +289,28 @@ export const portal = mutation({
         .order("desc")
         .take(100);
     if (!canManage(p, s)) throw Error("Administrator access required");
+    if (a.op === "assessmentList") {
+      const page=await db.query("assessments").order("desc").paginate({numItems:30,cursor:i.cursor||null});
+      return {...page,page:page.page.map(row=>({id:row._id,site:row.answers.site,status:row.status,date:row._creationTime}))};
+    }
+    if (["assessmentDetail","assessmentFile","assessmentRetry"].includes(a.op)) {
+      const id=db.normalizeId("assessments",String(i.id)), row=id && await db.get(id);
+      if (!row) throw Error("Unknown assessment");
+      if (a.op==="assessmentFile") {
+        if (i.index==="profile" && row.profile) return {blob:row.profile,name:"normalized-load.json"};
+        const f=row.files[Number(i.index)];
+        if (!f) throw Error("Unknown attachment");
+        return {blob:f.blob,name:f.name};
+      }
+      if (a.op==="assessmentRetry") {
+        const revision=row.revision+1;
+        await db.patch(id,{revision,status:"queued"});
+        await scheduler.runAfter(0,makeFunctionReference("processAssessment:process"),{id,revision});
+        return true;
+      }
+      return {answers:row.answers,status:row.status,report:row.report||null,normalized:Boolean(row.profile),
+        files:row.files.map(({kind,name,size})=>({kind,name,size}))};
+    }
     if (a.op === "preview") {
       const viewer = i.person ? await db.get(db.normalizeId("people", clean(i.person))) : null;
       if (i.person && (!viewer || viewer.role !== "viewer")) throw Error("Unknown viewer");
