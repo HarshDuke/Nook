@@ -29,13 +29,22 @@ jobs:
       - run: npm ci --prefix portal
       - run: npm test && npm test --prefix portal
       - run: python3 scripts/prepare-site-study.py && npm run build
-      - name: Publish Worker and attach custom domain
+      - name: Publish Worker to configured domains
         env:
           CLOUDFLARE_ACCOUNT_ID: '84a6073876ff78d16c880d212dc8dc3b'
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4.168.0 deploy --keep-vars
+        run: |
+          tag="console-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          npx --yes wrangler@4.168.0 versions upload --tag "$tag" --keep-vars
+          npx --yes wrangler@4.168.0 versions deploy --version-tag "$tag@100" --yes
       - name: Confirm domain before retiring shared login
-        run: curl --retry 8 --retry-all-errors --fail --silent --show-error https://internal.nookinfra.com/login | grep -q 'portal.js'
+        run: |
+          for host in app.nookinfra.com internal.nookinfra.com; do
+            curl -fsS --retry 5 --retry-all-errors "https://$host/portal.js?release=$GITHUB_SHA" -o "$RUNNER_TEMP/portal.js"
+            cmp "$RUNNER_TEMP/portal.js" src/portal/app.js
+          done
+          curl -fsS https://nookinfra.com/ -o "$RUNNER_TEMP/home"
+          grep -Fq 'orchard-home' "$RUNNER_TEMP/home"
       - name: Publish founder authentication and session policy
         working-directory: portal
         env:
@@ -46,3 +55,6 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{redirect_url}' https://app.nookinfra.com/admin)" = "https://internal.nookinfra.com/portal"
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://internal.nookinfra.com/site-files/models.zip)" = 401
           test "$(curl -sS -o /dev/null -w '%{http_code}' https://app.nookinfra.com/api/internal/dashboard)" = 403
+          curl -fsS -o /dev/null -D "$RUNNER_TEMP/oauth" https://internal.nookinfra.com/api/internal/google
+          grep -Eiq '^location: https://api\.workos\.com/user_management/authorize\?' "$RUNNER_TEMP/oauth"
+          test "$(curl -sS -X POST -H 'Origin: https://app.nookinfra.com' -H 'Content-Type: application/json' --data '{}' -o /dev/null -w '%{http_code}' https://app.nookinfra.com/api/portal/adminCode)" = 403
