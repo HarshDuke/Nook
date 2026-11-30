@@ -297,6 +297,10 @@
 <option>Commercial property</option>
 <option>Other</option>
 </select>
+<div data-other-for="type" hidden>
+<label for="assessment-type-other">Describe your site type <small>required</small></label>
+<input id="assessment-type-other" name="typeOther" type="text" maxlength="3000" pattern=".*\S.*" disabled>
+</div>
 </div>
 <div class="as-field as-wide">
 <label for="assessment-address">Street address, map link or coordinates <small>required</small>
@@ -317,6 +321,10 @@
 <option>Other</option>
 <option>Unknown</option>
 </select>
+<div data-other-for="control" hidden>
+<label for="assessment-control-other">Describe your relationship to the property <small>required</small></label>
+<input id="assessment-control-other" name="controlOther" type="text" maxlength="3000" pattern=".*\S.*" disabled>
+</div>
 </div>
 <div class="as-field as-wide">
 <label for="assessment-layout">Site layout and access</label>
@@ -332,26 +340,26 @@
 <section data-assessment-step="1" hidden>
 <div class="as-kicker">SITE ASSESSMENT <span>/</span> 02 OF 05</div>
 <h2>How much power can the site draw?</h2>
-<p>Use the utility-approved import limit for the same meters covered by your usage data.</p>
+<p>Enter the maximum power your utility has approved for these meters. You can find it in your service agreement or capacity letter.</p>
 <div class="as-grid">
 <div class="as-field">
-<label for="assessment-utility">Electric utility</label>
-<input id="assessment-utility" name="utility" type="text" placeholder="Distribution utility" maxlength="3000">
+<label for="assessment-utility">Electric utility name</label>
+<input id="assessment-utility" name="utility" type="text" placeholder="e.g. Eversource" maxlength="3000">
 </div>
 <div class="as-field">
-<label for="assessment-meters">Meter coverage</label>
+<label for="assessment-meters">Which meters and buildings are included?</label>
 <input id="assessment-meters" name="meters" type="text" placeholder="e.g. One main meter for all hangars" maxlength="3000">
 </div>
 <div class="as-field">
-<label for="assessment-capacity">Connection capacity</label>
-<input id="assessment-capacity" name="capacity" type="number" placeholder="e.g. 10" min="0" step="any">
+<label for="assessment-capacity">Approved grid connection capacity</label>
+<input id="assessment-capacity" aria-describedby="assessment-capacity-help" name="capacity" type="number" placeholder="e.g. 10" min="0" step="any">
+<small id="assessment-capacity-help">10 MW = 10,000 kW. Enter measured peak usage in the next step.</small>
 </div>
 <div class="as-field">
-<label for="assessment-unit">Capacity unit</label>
+<label for="assessment-unit">Power unit</label>
 <select id="assessment-unit" name="unit">
-<option value="">Select an option</option>
-<option>MW</option>
-<option>kW</option>
+<option value="MW" selected>MW (megawatts)</option>
+<option value="kW">kW (kilowatts)</option>
 </select>
 </div>
 <div class="as-field">
