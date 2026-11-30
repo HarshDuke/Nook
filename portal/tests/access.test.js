@@ -244,11 +244,22 @@ test("founder Google sign-in reuses the registered callback and requires interna
   expect((await db.fetch(path)).headers.get("location")).toContain("error=google");
   const native=globalThis.fetch;
   try{
-    for(const [email,verified,allowed] of [["other@example.org",true,false],["hvsanghi@gmail.com",false,false],["hvsanghi@gmail.com",true,true]]){
-      globalThis.fetch=async()=>Response.json({user:{id:"founder",email,email_verified:verified}});
+    for(const [email,verified,allowed] of [["other@example.org",true,false],["hvsanghi@gmail.com",false,false],["hvsanghi@gmail.com",true,true],["harshdubey@gmail.com",false,false],["harshdubey@gmail.com",true,true]]){
+      globalThis.fetch=async()=>Response.json({user:{id:email,email,email_verified:verified}});
       const result=await db.fetch(path,{headers:{cookie:"__Host-nook-state="+state}});
       expect(result.headers.get("location")).toBe(internal+(allowed?"/portal":"/login?error=google"));
       expect(result.headers.has("set-cookie")).toBe(allowed);
     }
   }finally{globalThis.fetch=native;}
+});
+
+test("founders have separate audit identities", async () => {
+  const db = convexTest(schema, {...import.meta.glob("../convex/*.js"), "../convex/_generated/server.js":()=>import("convex/server")});
+  for (const [email, subject] of [["hvsanghi@gmail.com","sanghi"], ["harshdubey@gmail.com","dubey"]]) {
+    await db.mutation(makeFunctionReference("store:founderLogin"), {email, subject, name:"Harsh", fresh:subject});
+    const me = await db.mutation(makeFunctionReference("store:portal"), {op:"me", digest:subject, internal:true, input:{}});
+    expect(me.admin).toBe(true);
+  }
+  const events = await db.run(ctx=>ctx.db.query("activity").collect());
+  expect(new Set(events.filter(e=>e.event==="Signed in").map(e=>e.person)).size).toBe(2);
 });

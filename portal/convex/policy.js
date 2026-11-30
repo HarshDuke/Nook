@@ -4,7 +4,7 @@ export const emailKey = (value) =>
     .trim()
     .toLowerCase();
 // Only the WorkOS Google callback can issue a founder session.
-export const founderEmails = new Set(["hvsanghi@gmail.com"]);
+export const founderEmails = new Set(["hvsanghi@gmail.com", "harshdubey@gmail.com"]);
 export const canManage = (person, session) =>
   person.status === "approved" && person.role === "admin" && session.verified &&
   Boolean(person.founderSubject) && founderEmails.has(session.founderEmail);
