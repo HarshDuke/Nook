@@ -119,8 +119,11 @@
 .sage-nav a,.sage-group strong,.portal-shell a.workspace-logout {white-space:nowrap;font:550 14px/1.3 var(--sans);color:#385547;text-decoration:none}
 .sage-nav a {display:inline-block;padding:10px 0;border-bottom:2px solid transparent}
 .sage-nav a[aria-current=page] {color:#173a2c;border-color:#67824a}
-.sage-group {display:inline-flex;align-items:center;gap:18px;flex:none;background:#e5ebdc;border-radius:8px;padding:0 16px;margin-inline-start:auto}
-.sage-group strong {font-weight:700;color:#243f2e}
+.sage-group {display:inline-flex;align-items:center;gap:clamp(12px,1.4vw,20px);flex:none}
+.sage-group::before {content:"";width:1px;height:18px;background:#c6d2c1}
+.sage-group a:hover {color:#173a2c;text-decoration:underline;text-underline-offset:5px}
+.sage-group a:focus-visible {outline:2px solid #67824a;outline-offset:-2px}
+.sage-group strong {font-weight:650;color:#284b39}
 .preview-banner,.preview-row {display:flex;align-items:center;gap:18px;justify-content:space-between;padding:12px 5%;background:#e5ebdc;color:#203e30}
 .preview-banner a,.preview-row {color:inherit}
 .portal-shell .preview-row {margin-block:12px;text-decoration:none;background:#f3f5ed;border:1px solid #dbe3d6;border-radius:8px}
