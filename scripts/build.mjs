@@ -1,5 +1,6 @@
 import {readFile,mkdir,writeFile,cp} from 'node:fs/promises';
 const assets={};for(const [key,file] of Object.entries({css:'styles.css',js:'form.js',home:'landing.html',form:'form.html',privacy:'privacy.html'}))assets[key]=await readFile(new URL('../src/'+file,import.meta.url),'utf8');
+assets.css += "\n" + await readFile(new URL("../src/portal/site-owners.css", import.meta.url), "utf8");
 assets.portal=await readFile(new URL('../src/portal/page.html',import.meta.url),'utf8');
 const campuses=JSON.parse(await readFile(new URL('../src/portal/featured-campuses.json',import.meta.url),'utf8'));
 assets.portal += '<template id="sky-campuses">'+Object.entries(campuses).map(([code,{name,street,city}])=>`<option value="${code}" data-street="${street}" data-city="${city}">${name}</option>`).join('')+'</template>';
