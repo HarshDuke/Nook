@@ -43,6 +43,10 @@ with tempfile.TemporaryDirectory() as temp:
     page=(root/'src/portal/sky-study.html').read_text().replace('PORTFOLIO_JSON',portfolio.replace('<',r'\u003c'))
     page=page.replace('HANGAR_RESEARCH',document(two/'research-and-method.md')).replace('STEWART_RESEARCH',document(stewart/'research.md'))
     (target/'case.txt').write_text(page)
+    preview=(root/'src/portal/study-preview.html').read_text().replace('PORTFOLIO_JSON',portfolio.replace('<',r'\u003c'))
+    (target/'preview.txt').write_text(preview)
+    engine=root/'src/capacity/gpu-economics.mjs'
+    (root/'public/nook-studies/gpu-economics.js').write_bytes(engine.read_bytes())
     with zipfile.ZipFile(target/'models.zip','w',zipfile.ZIP_DEFLATED) as z:
         for f in sorted(work.rglob('*')):
             if f.is_file(): z.write(f,f.relative_to(work))

@@ -53,3 +53,4 @@ yarn-error.log*
 /portal/.convex/
 
 /public/internal-studies/
+/public/nook-studies/gpu-economics.js

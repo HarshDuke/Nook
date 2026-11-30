@@ -88,7 +88,7 @@ async function serveStudy(request, env, path) {
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
  const archive = path === '/site-files/models.zip';
- const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':'case.txt'),url));
+ const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':path==='/site-files/preview.html'?'preview.txt':'case.txt'),url));
  if (!asset.ok) return json({error:'Study file unavailable'},503);
  const headers = new Headers(securityHeaders);
  headers.set('Cache-Control','private, no-store');
@@ -100,7 +100,7 @@ async function serveStudy(request, env, path) {
 export default {async fetch(request,env={}){
  const url=new URL(request.url);const path=url.pathname.replace(/\/$/,'')||'/';
  const portalOrigin=env.PORTAL_ORIGIN||url.origin;
- if (path==='/site-files/study.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
+ if (path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
  if (env.SITE_ASSETS && /^\/nook-studies(?:\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?)*\/?$/.test(url.pathname) && ['GET','HEAD'].includes(request.method)) return env.SITE_ASSETS.fetch(request);
 
  if(['/login','/admin-login','/portal'].includes(path)&&url.origin!==portalOrigin)return Response.redirect(portalOrigin+path+url.search,302);
