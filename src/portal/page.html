@@ -238,32 +238,19 @@
       </div>
     </section>
     <section class="so-start" id="owner-assess">
-      <h2 tabindex="-1" id="assessment-heading">Assess your site</h2>
-      <p class="so-journey">Assess your site <span>→</span> Review your site plan <span>→</span> Host Nook and earn revenue</p>
+      <h2 tabindex="-1" id="assessment-heading">How to get started</h2>
       <div class="assessment-layout">
-<aside>
-<nav aria-label="Assessment sections">
-<button type="button" data-go="0">
-<i>01</i>Site & location<span>↗</span>
-</button>
-<button type="button" data-go="1">
-<i>02</i>Utility & capacity<span>↗</span>
-</button>
-<button type="button" data-go="2">
-<i>03</i>Usage & expansion<span>↗</span>
-</button>
-<button type="button" data-go="3">
-<i>04</i>Internet & fiber<span>↗</span>
-</button>
-<button type="button" data-go="4">
-<i>05</i>Zoning & permissions<span>↗</span>
-</button>
-<button type="button" data-go="5">
-<i>✓</i>Review assessment<span>↗</span>
-</button>
-</nav>
-</aside>
-<form class="as-assess-pane" aria-label="Site assessment" novalidate>
+        <nav aria-label="Getting started">
+          <button type="button" data-phase="assessment" aria-current="step"><i>01</i>Assess your site</button>
+          <button type="button" data-phase="plan"><i>02</i>Review your site plan</button>
+          <button type="button" data-phase="hosting"><i>03</i>Host Nook and earn revenue</button>
+        </nav>
+<form data-phase-panel="assessment" class="as-assess-pane" aria-label="Site assessment" novalidate>
+<label class="assessment-picker">Assessment section
+<select id="assessment-picker">
+<option>Site &amp; location</option><option>Utility &amp; capacity</option><option>Usage &amp; expansion</option>
+<option>Internet &amp; fiber</option><option>Zoning &amp; permissions</option><option>Review assessment</option>
+</select></label>
 <div class="as-bar" aria-hidden="true">
 <i>
 </i>
@@ -546,6 +533,16 @@
 <p data-status role="status">
 </p>
 </form>
+<section class="as-assess-pane" data-phase-panel="plan" hidden>
+  <h2>Review your site plan</h2>
+  <ul><li>See estimated power headroom and compute capacity.</li><li>Compare battery options and the space each requires.</li><li>Review estimated costs, earnings and open questions with Nook.</li></ul>
+  <button type="button" data-return-assessment>Return to assessment</button>
+</section>
+<section class="as-assess-pane" data-phase-panel="hosting" hidden>
+  <h2>Host Nook and earn revenue</h2>
+  <ul><li>Agree on the footprint, responsibilities and commercial terms.</li><li>Coordinate permitting, installation and access.</li><li>Receive payments under your site agreement.</li></ul>
+  <button type="button" data-return-assessment>Return to assessment</button>
+</section>
       </div>
     </section>
   </div>

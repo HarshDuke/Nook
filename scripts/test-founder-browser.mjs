@@ -110,7 +110,7 @@ try {
     assert.equal(await page.locator('[data-key]:visible').count(),2);
     await page.getByRole('button',{name:/Assess your site/}).first().click();
     assert.ok(await page.locator('#assessment-heading').evaluate(field=>field===document.activeElement));
-    await page.getByRole('button',{name:/Review assessment/}).click();
+    await page.getByLabel('Assessment section',{exact:true}).selectOption({label:'Review assessment'});
     assert.ok(await page.getByRole('button',{name:'Submit assessment'}).isDisabled());
     await page.getByRole('link',{name:'Want compute?',exact:true}).click();
     const flexible = page.locator('.compute-benefits details').filter({hasText:'Flexible'});
@@ -141,6 +141,10 @@ try {
     await page.getByRole('button',{name:'Your site',exact:true}).click();
     assert.ok(await page.locator('#assessment-heading').evaluate(field=>field===document.activeElement));
     await page.locator('#assessment-site').fill('Harbor Cold Storage');
+    await page.getByRole('button',{name:/Review your site plan/}).click();
+    await page.getByRole('button',{name:/Host Nook and earn revenue/}).click();
+    await page.getByRole('button',{name:'Return to assessment'}).click();
+    assert.equal(await page.locator('#assessment-site').inputValue(),'Harbor Cold Storage');
     const siteType=page.getByLabel('Site type',{exact:true}), other=page.locator('#assessment-type-other');
     await siteType.selectOption('Other');
     assert.ok(await other.isVisible());
@@ -149,13 +153,13 @@ try {
     await siteType.selectOption('Warehouse');
     assert.ok(await other.isDisabled());
     await siteType.selectOption('Other');
-    await page.getByRole('button',{name:/Utility & capacity/}).click();
+    await page.getByLabel('Assessment section',{exact:true}).selectOption({label:'Utility & capacity'});
     assert.equal(await page.getByLabel('Power unit').inputValue(),'MW');
-    await page.getByRole('button',{name:/Site & location/}).click();
+    await page.getByLabel('Assessment section',{exact:true}).selectOption({label:'Site & location'});
     await page.locator('#assessment-address').fill('Boston, MA');
-    await page.getByRole('button',{name:/Usage & expansion/}).click();
+    await page.getByLabel('Assessment section',{exact:true}).selectOption({label:'Usage & expansion'});
     await page.locator('#assessment-interval').setInputFiles({name:'meter.csv',mimeType:'text/csv',buffer:Buffer.from('timestamp,load_kw')});
-    await page.getByRole('button',{name:/Zoning & permissions/}).click();
+    await page.getByLabel('Assessment section',{exact:true}).selectOption({label:'Zoning & permissions'});
     await page.locator('#assessment-email').fill('site@example.org');
     await page.locator('#assessment-next').click();
     await page.locator('[name=consent]').check();

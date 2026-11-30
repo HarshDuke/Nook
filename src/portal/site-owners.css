@@ -99,16 +99,16 @@
 .site-owner .so-hero [data-assess] { width:100%; justify-content:space-between; padding:16px 20px; font-size:18px; }
 .site-owner .so-title-link { display:inline; padding:0; margin:0; background:transparent; color:inherit; font:inherit; letter-spacing:inherit; border-radius:0; text-decoration:underline; text-decoration-color:#a8ba95; text-decoration-thickness:1px; text-underline-offset:.13em; }
 .site-owner .so-chart-assess { margin-top:14px; }
-.site-owner .so-journey { margin:12px 0 24px; color:#4d6254; }
-.so-journey span { margin:0 6px; }
-.assessment-layout { display:grid; grid-template-columns:minmax(185px,1fr) minmax(0,2.35fr); gap:clamp(15px,3vw,42px); align-items:start; }
-.assessment-layout nav { display:grid; }
-.assessment-layout nav button { display:flex; width:100%; justify-content:flex-start; align-items:center; padding:12px; gap:10px; border-radius:4px; background:transparent; text-align:left; font:inherit; color:#244b38; border-bottom:1px solid #cfdbc6; }
-.assessment-layout nav i { font:12px monospace; }
-.assessment-layout nav span { margin-left:auto; visibility:hidden; }
-.assessment-layout nav [aria-current=step] { background:#e0edc9; font-weight:650; }
-.assessment-layout nav [aria-current=step] span { visibility:visible; }
-.assessment-layout .as-assess-pane { display:block; margin:0; padding:clamp(16px,3vw,38px); background:#edf1e5; border:1px solid #bdcbb1; border-radius:10px; }
+.assessment-layout { display:grid; grid-template-columns:minmax(200px,1fr) minmax(0,2.35fr); align-items:start; margin-top:24px; border-block:1px solid #a5b89e; }
+.assessment-layout nav { display:grid; padding:20px 20px 20px 0; }
+.assessment-layout nav button { position:relative; display:grid; grid-template-columns:34px 1fr; align-items:center; gap:12px; padding:16px 0; border:0; background:transparent; color:#244b38; text-align:left; font:inherit; }
+.assessment-layout nav button:not(:last-child)::before { content:""; position:absolute; left:15px; top:50%; height:100%; border-left:1px solid #a7b89b; }
+.assessment-layout nav i { position:relative; display:grid; place-items:center; width:31px; height:31px; border:1px solid #9caf96; border-radius:50%; background:#f8f8f0; font:12px monospace; }
+.assessment-layout nav [aria-current=step] { font-weight:650; }
+.assessment-layout nav [aria-current=step] i { background:#244536; color:white; }
+.assessment-layout .as-assess-pane { display:block; margin:0; padding:clamp(16px,3vw,38px); background:transparent; border:0; border-left:1px solid #bdcbb5; border-radius:0; }
+.assessment-layout label.assessment-picker { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:12px; margin-bottom:18px; border-bottom:1px solid #c0cdb6; }
+.assessment-layout .assessment-picker select { width:auto; max-width:100%; }
 .assessment-layout [hidden] { display:none !important; }
 .assessment-layout .as-kicker { font:12px monospace; color:#526c50; }
 .assessment-layout h2 { font-size:clamp(25px,3vw,39px); margin:12px 0; }
@@ -134,7 +134,8 @@
 #owner-assess { scroll-margin-top:1rem; }
 @media (max-width:740px) {
   .assessment-layout { grid-template-columns:1fr; }
-  .assessment-layout nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .assessment-layout nav button { font-size:13px; gap:5px; padding:8px; }
+  .assessment-layout nav { padding:10px 0; }
+  .assessment-layout .as-assess-pane { border-left:0; border-top:1px solid #bdcbb5; padding-inline:0; }
+  .assessment-layout nav button { font-size:13px; gap:8px; padding:8px 0; }
   .assessment-layout .as-grid { grid-template-columns:1fr; }
 }

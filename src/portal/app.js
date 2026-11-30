@@ -177,7 +177,20 @@ function wireAssessment(panel,{preview,member,submissions}) {
   const section=panel.querySelector("#owner-assess");
   const fields=section.querySelector("form");
   const pages=[...fields.querySelectorAll("[data-assessment-step]")];
-  const tabs=[...section.querySelectorAll("[data-go]")];
+  const picker=fields.querySelector("#assessment-picker");
+  const phases=[...section.querySelectorAll("[data-phase]")];
+  function selectPhase(phase){
+    for(const button of phases){
+      if(button.dataset.phase===phase) button.setAttribute("aria-current","step");
+      else button.removeAttribute("aria-current");
+    }
+    for(const pane of section.querySelectorAll("[data-phase-panel]")) pane.hidden=pane.dataset.phasePanel!==phase;
+  }
+  for(const button of phases) button.onclick=()=>selectPhase(button.dataset.phase);
+  for(const button of section.querySelectorAll("[data-return-assessment]")) button.onclick=()=>{
+    selectPhase("assessment");
+    phases[0].focus();
+  };
   const next=fields.querySelector("#assessment-next"), back=fields.querySelector("#assessment-back");
   const status=fields.querySelector("[data-status]");
   const statusText=preview ? "Founder preview. Submissions are disabled." : "";
@@ -229,7 +242,7 @@ function wireAssessment(panel,{preview,member,submissions}) {
   function show(index,focus=true){
     step=index;
     pages.forEach((p,i)=>{p.hidden=i!==index;});
-    tabs.forEach((tab,i)=>i===index?tab.setAttribute("aria-current","step"):tab.removeAttribute("aria-current"));
+    picker.selectedIndex=index;
     fields.querySelectorAll(".as-bar i").forEach((bar,i)=>bar.classList.toggle("on",i<=index));
     back.hidden=step===0;
     next.textContent=step===5?"Submit assessment":step===4?"Review assessment →":"Continue →";
@@ -243,10 +256,11 @@ function wireAssessment(panel,{preview,member,submissions}) {
     }
   }
   for(const action of panel.querySelectorAll("[data-assess]")) action.onclick=()=>{
+    selectPhase("assessment");
     section.scrollIntoView({block:"start"});
     section.querySelector("#assessment-heading").focus({preventScroll:true});
   };
-  tabs.forEach((tab,i)=>{tab.onclick=()=>{if(!busy) show(i);};});
+  picker.onchange=()=>{if(!busy) show(picker.selectedIndex);};
   back.onclick=()=>show(step-1);
   fields.oninput=()=>{if(!busy) requestId=crypto.randomUUID();};
   async function advance(){
@@ -269,7 +283,6 @@ function wireAssessment(panel,{preview,member,submissions}) {
       if(!response.ok||!result.reference) throw Error(result.error||"Submission failed. Please retry.");
       fields.replaceChildren(el("h2","Assessment received"),el("p","Nook has your site details and files. We’ll use your contact email for follow-up."),
         el("p","Reference "+result.reference));
-      for(const tab of tabs) tab.disabled=true;
       fields.tabIndex=-1;
     } catch(error){status.textContent=error.message||"Unable to submit. Your entries are still here.";}
     finally {busy=false;fields.inert=false;if(!fields.contains(next)) fields.focus();}
