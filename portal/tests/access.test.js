@@ -298,6 +298,8 @@ test("pilot accounts mirror published studies and keep distinct settings and mem
   await call("loginCode",{code:"dubey-code",fresh:"pilot"});
   expect((await op("pilot","me")).company).toBe(copy);
   const dashboard=await op("staff","dashboard");
+  expect(dashboard.people.find(p=>p.email==="hvsanghi@gmail.com").isFounder).toBe(true);
+  expect(dashboard.people.find(p=>p.subject==="unrelated").isFounder).toBe(false);
   expect(dashboard.people.filter(p=>p.company===copy)).toHaveLength(2);
   expect(dashboard.people.find(p=>p._id===tal).company).toBe(sky);
   expect(dashboard.people.find(p=>p.subject==="unrelated").company).toBe(sky);

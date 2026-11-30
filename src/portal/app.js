@@ -424,7 +424,7 @@ async function admin(p, query = "") {
   const profiles = accountDirectory(d);
   const companies = profiles.map(p=>p.name);
   const defaultType = company => profiles.find(p=>p.name===company)?.accountType || "General";
-  const typeOf = person => person.company ? defaultType(person.company) : person.accountType || "General";
+  const typeOf = person => person.isFounder ? "Nook employee" : person.company ? defaultType(person.company) : person.accountType || "General";
   const directory = el("div",null,"users-directory");
   const invite = el("details");
   invite.append(el("summary","Invite or create a user"));
@@ -467,7 +467,7 @@ async function admin(p, query = "") {
     heading.append(el("h2", name), close);
     const facts = el("dl", null, "user-facts");
     for (const [key,value] of [
-      ["Primary login",person.email || "Personal code"],["Role",person.role === "admin" ? "Administrator" : "User"],
+      ["Primary login",person.email || "Personal code"],["Role",person.isFounder ? "Founder" : person.role === "admin" ? "Administrator" : "User"],
       ["Status",person.status],["Account",person.company || "—"],["Type",typeOf(person)],["Sign-ins",person.logins],
       ["Last login",date(person.lastLogin)],["Last active",date(person.lastActive)]
     ]) facts.append(el("dt",key),el("dd",value));
@@ -527,18 +527,21 @@ async function admin(p, query = "") {
       const statuses = new Set([person.status,"approved",...(person.status==="pending"?["declined"]:person.status==="approved"?["revoked"]:[])]);
       for (const value of statuses) status.append(new Option(value[0].toUpperCase()+value.slice(1),value));
       for (const [title,control] of [["Account",company],["Type",type],["Status",status]]) {
+        if (title==="Type" && person.isFounder) continue;
         control.setAttribute("aria-label",title);
         const field=el("label",title); field.append(control); row.append(field);
       }
-      row.append(el("small","Edit a shared account’s type in Accounts."),button("Save changes",async()=>{
+      if (!person.isFounder) row.append(el("small","Edit a shared account’s type in Accounts."));
+      row.append(button("Save changes",async()=>{
         await api("saveUser",{personId:person._id,expectedStatus:person.status,company:company.value,accountType:company.value ? undefined : type.value,status:status.value});
         dialog.close(); await refresh();
       }));
     }
   }
-  const searchable = d.people.map(person => ({
+  // Founder-console identities are retained for authentication and the activity log.
+  const searchable = d.people.filter(person=>!person.founderSubject).map(person => ({
     person,
-    terms: [person.name,person.email,person.company || "",typeOf(person),person.status,
+    terms: [person.name,person.email,person.company || "",typeOf(person),person.isFounder ? "Founder" : "",person.status,
       ...d.aliases.filter(a=>a.person === person._id).map(a=>a.email)].filter(Boolean).join(" ").toLowerCase()
   })).sort((a,b) => (a.person.name || a.person.email || "").localeCompare(b.person.name || b.person.email || ""));
   function listUsers() {
@@ -761,7 +764,7 @@ async function viewAs(panel) {
   const label=el("label","Preview a person");
   label.append(select);
   for (const person of data.people.filter(p=>p.role==="viewer")) {
-    const option=el("option",[person.name || person.email,person.company || "",profiles.find(p=>p.name===person.company)?.accountType || person.accountType || "General",person.status].join(" · "));
+    const option=el("option",[person.name || person.email,person.company || "",person.isFounder ? "Nook employee" : profiles.find(p=>p.name===person.company)?.accountType || person.accountType || "General",person.status].join(" · "));
     option.value=person._id;
     select.append(option);
   }

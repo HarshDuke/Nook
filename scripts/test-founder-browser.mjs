@@ -8,7 +8,9 @@ const internal = 'https://internal.nookinfra.com';
 const app = 'https://app.nookinfra.com';
 const env = {PORTAL_ORIGIN:app};
 const sample = {
-  people:[{_id:'viewer',role:'viewer',status:'approved',name:'Sample owner',company:'Sky Harbour',logins:0}],
+  people:[{_id:'viewer',role:'viewer',status:'approved',name:'Sample owner',company:'Sky Harbour',logins:0},
+    {_id:'founder-admin',role:'admin',name:'Test founder',founderSubject:'subject',status:'approved',isFounder:true},
+    {_id:'founder-viewer',role:'viewer',name:'Test founder',company:'Sky Harbour',status:'approved',isFounder:true}],
   reports:[{_id:'report',company:'Sky Harbour',shared:true,site:'Sugar Land',rows:[]}],
   companyProfiles:['Sky Harbour','Sky Harbour sample'].map(name=>({name,accountType:'Site',status:'Active'})),
   activity:[],aliases:[],submissions:[]
@@ -48,6 +50,12 @@ try {
     await menu.selectOption('users');
     await page.getByRole('heading',{name:'Users',exact:true}).waitFor();
     for(const name of ['Name','Company','Type','Status']) await page.getByRole('columnheader',{name,exact:true}).waitFor();
+    const founder=page.getByRole('row').filter({hasText:'Test founder'});
+    assert.equal(await founder.count(),1);
+    await founder.getByText('Nook employee',{exact:true}).waitFor();
+    await founder.getByRole('button').click();
+    await page.getByRole('dialog').getByText('Founder',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Close',exact:true}).click();
     await page.getByRole('button',{name:'Sample owner',exact:true}).click();
     await page.getByRole('dialog').getByLabel('Type',{exact:true}).waitFor();
     const account=page.getByRole('dialog').getByLabel('Account',{exact:true});

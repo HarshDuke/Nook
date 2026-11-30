@@ -331,15 +331,20 @@ export const portal = mutation({
       await log(db,p._id,"Merged accounts",(from.email || from.name) + " into " + (keep.email || keep.name));
       return true;
     }
-    if (a.op === "dashboard")
+    if (a.op === "dashboard") {
+      const people = await db.query("people").order("desc").collect();
+      const aliases = await db.query("aliases").collect();
+      const founderAliases = new Set(aliases.filter(a=>founderEmails.has(emailKey(a.email))).map(a=>a.person));
       return {
         companyProfiles: await db.query("companyProfiles").collect(),
-        people: await db.query("people").order("desc").collect(),
-        aliases: await db.query("aliases").collect(),
+        people: people.map(person=>({...person,isFounder:Boolean(person.founderSubject) ||
+          founderEmails.has(emailKey(person.email)) || founderAliases.has(person._id)})),
+        aliases,
         activity: await db.query("activity").order("desc").take(150),
         reports: await db.query("reports").take(150),
         submissions: await db.query("submissions").order("desc").take(150),
       };
+    }
     if (a.op === "share") {
       const id = db.normalizeId("reports", clean(i.id));
       if (!id || typeof i.shared !== "boolean") throw Error("Invalid report");
