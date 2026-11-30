@@ -1,0 +1,43 @@
+name: Release founder console
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: nook-production
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check deployment credentials
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: test -n "$CONVEX_DEPLOY_KEY" && test -n "$CLOUDFLARE_API_TOKEN"
+      - run: npm ci --prefix portal
+      - run: npm test && npm test --prefix portal
+      - run: python3 scripts/prepare-site-study.py && npm run build
+      - name: Publish Worker and attach custom domain
+        env:
+          CLOUDFLARE_ACCOUNT_ID: '84a6073876ff78d16c880d212dc8dc3b'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4.168.0 deploy --keep-vars
+      - name: Confirm domain before retiring shared login
+        run: curl --retry 8 --retry-all-errors --fail --silent --show-error https://internal.nookinfra.com/login | grep -q 'portal.js'
+      - name: Publish founder authentication and session policy
+        working-directory: portal
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: npx --no-install convex deploy --yes
+      - name: Verify public release boundaries
+        run: |
+          test "$(curl -sS -o /dev/null -w '%{redirect_url}' https://app.nookinfra.com/admin)" = "https://internal.nookinfra.com/portal"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' https://internal.nookinfra.com/site-files/models.zip)" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' https://app.nookinfra.com/api/internal/dashboard)" = 403

@@ -231,79 +231,51 @@ async function company(p, name, page, previewRows) {
 }
 async function customers(panel) {
   const data = await api("dashboard");
-  panel.append(el("h1", "Customers"));
-  const picker = el("select");
-  const label = el("label", "Customer or person");
-  label.append(picker);
-  const body = el("div", null, "customer-detail");
-  panel.append(label, body);
-  const people = new Map(data.people.filter(person=>person.role==="viewer").map(person => [person._id, person]));
-  const companies = [...new Set([...data.reports, ...data.people].map(r => r.company).filter(Boolean))].sort();
-  const directory = el("div",null,"customer-directory");
+  panel.append(el("h1", "Customer Review"), el("p", "Review each customer’s access and shared studies."));
+  const viewers = data.people.filter(person => person.role === "viewer");
+  const companies = [...new Set([...viewers, ...data.reports].map(row => row.company).filter(Boolean))].sort();
+  const grid = el("div", null, "review-grid");
+  const heading = el("div", null, "review-line review-heading");
+  for (const title of ["Customer", "Members", "Shared studies", "Preview"]) heading.append(el("strong", title));
+  grid.append(heading);
+  panel.append(grid);
+  const detail = el("div", null, "review-detail");
+  panel.append(detail);
+  function selectCompany(name) {
+    detail.replaceChildren();
+    const members = viewers.filter(p => p.company === name);
+    const reports = data.reports.filter(r => r.company === name);
+    for (const [title, entries] of [
+      ["Studies", reports.map(r => r.site + " · " + (r.shared ? "Shared" : "Draft"))],
+      ["Members", members.map(p => (p.name || p.email) + " · " + p.status)],
+      ["Site submissions", data.submissions.filter(s => members.some(p => p._id === s.person)).map(s => s.site + " · " + s.address)]
+    ]) {
+      const section = el("section");
+      section.append(el("h3", title));
+      for (const item of entries.length ? entries : ["None yet"]) section.append(el("p", item));
+      detail.append(section);
+    }
+    for (const item of grid.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item.textContent === name));
+    detail.setAttribute("aria-label", name + " details");
+  }
   for (const name of companies) {
-    const row = el("div",null,"preview-row");
-    const members = data.people.filter(person=>person.role==="viewer" && person.company===name);
-    const shared = data.reports.filter(report=>report.company===name && report.shared);
-    const detail = button(name,()=>{picker.value="org/"+name;render();body.scrollIntoView({block:"start"});});
-    const preview = el("a","View as customer →");
-    preview.href="/portal?preview="+encodeURIComponent(name);
-    row.append(detail,el("span",members.length+" members · "+shared.length+" shared reports"),preview);
-    directory.append(row);
+    const row = el("div", null, "review-line");
+    const preview = el("a", "View as customer →", "preview-action");
+    preview.href = "/portal?preview=" + encodeURIComponent(name);
+    row.append(button(name, () => selectCompany(name)),
+      el("span", viewers.filter(p => p.company === name && p.status === "approved").length),
+      el("span", data.reports.filter(r => r.company === name && r.shared).length), preview);
+    grid.append(row);
   }
-  label.before(directory);
-  function group(title, options) {
-    const list = el("optgroup");
-    list.label = title;
-    for (const [value, name] of options) {
-      const option = el("option", name);
-      option.value = value;
-      list.append(option);
-    }
-    picker.append(list);
-  }
-  group("Companies", companies.map(name => ["org/" + name, name]));
-  group("People", [...people.values()].sort((a,b) => a.name.localeCompare(b.name)).map(p => [p._id, [p.name, p.email, p.status].filter(Boolean).join(" · ")]));
-  function render() {
-    const person = people.get(picker.value);
-    const org = person ? person.company : picker.value.slice(4);
-    const members = person ? [person] : data.people.filter(p => p.company === org);
-    const ids = new Set(members.map(p => p._id));
-    body.replaceChildren(el("h2", person?.name || person?.email || org));
-    table(body, ["Person", "Access", "Sign-ins", "Last active"], members.map(p => [p.name || p.email, p.role + " · " + p.status, p.logins, date(p.lastActive)]));
-    body.append(el("h3", "Company reports"));
-    const reports = data.reports.filter(r => r.company === org);
-    if (!reports.length) body.append(el("p", "No company reports assigned."));
-    for (const r of reports) {
-      const details = el("details");
-      details.append(el("summary", r.site + (r.shared ? " · Shared" : " · Draft")), el("p", r.summary));
-      table(details, ["Scenario", "IT MW at 99% of days", "Strict IT MW", "Battery MW", "Battery MWh"],r.rows.map(s=>[s.scenario,...[s.it,s.strict,s.battery,s.mwh].map(n=>n.toFixed(2))]));
-      body.append(details);
-    }
-    if (org === "Sky Harbour" && reports.filter(r=>r.shared).length >= 2) {
-      const link=el("a","Open full Sky Harbour study ↗"); link.href="/site-files/study.html"; body.append(link);
-    }
-    body.append(el("h3", "Site submissions"));
-    const submissions = data.submissions.filter(s => ids.has(s.person));
-    if (!submissions.length) body.append(el("p", "No site submissions yet."));
-    for (const r of submissions) {
-      const details = el("details");
-      details.append(el("summary", r.site + " · " + (people.get(r.person)?.name || "") + " · " + date(r._creationTime)));
-      for(const [key,title] of [["address","Location"],["utility","Utility"],["connection","Service capacity"],["consumption","Demand"],["future","Planned loads"],["internet","Internet"],["zoning","Zoning"],["notes","Notes"]]) {
-        if(r[key]) details.append(el("p",title + " · " + r[key]));
-      }
-      body.append(details);
-    }
-    body.append(el("h3", "Recent activity"));
-    const events = data.activity.filter(e => ids.has(e.person));
-    if(events.length) table(body, ["When","Person","Event","Detail"],events.map(e => [date(e._creationTime),people.get(e.person)?.name,e.event,e.detail]));
-    else body.append(el("p", "No recent activity recorded."));
-  }
-  picker.onchange = render;
-  if(picker.options.length) render();
+  if (companies.length) selectCompany(companies[0]);
+  else grid.append(el("p", "Customers appear here when a member or study is assigned to a company."));
+  const intake = el("a", "Review public site submissions →");
+  intake.href = "/intake";
+  panel.append(intake);
 }
 async function admin(p, query = "") {
   const d = await api("dashboard");
-  p.replaceChildren(el("h1", "Users"));
+  p.replaceChildren(el("h1", "Manage Users"));
   const search = el("input");
   search.type = "search";
   search.value = query;
@@ -512,7 +484,7 @@ async function admin(p, query = "") {
 }
 async function activity(p) {
   const d = await api("dashboard");
-  p.append(el("h1","Activity"));
+  p.append(el("h1","Activity Log"));
   const names = new Map(d.people.map(x=>[x._id,x.name || x.email]));
   const feed = el("div");
   p.append(feed);
@@ -526,12 +498,7 @@ async function activity(p) {
   const next = button("Load older activity",more);
   p.append(next);
   await more();
-  const detail = el("details");
-  detail.append(el("summary","Reports and submissions by customer or user"));
-  const body = el("div");
-  detail.append(body);
-  p.append(detail);
-  detail.ontoggle=async()=>{if(detail.open && !body.children.length) await customers(body);};
+
 }
 async function boot() {
   if (["/login", "/admin-login"].includes(location.pathname)) {
@@ -607,6 +574,12 @@ function viewerHome({company:org, member, previewRows, submissions}) {
     if (!member && !preview) return location.assign("/submit-site");
     const panel = el("section",null,"panel workspace-page");
     root.replaceChildren(panel);
+    if (!member && preview) {
+      panel.append(document.querySelector("#public-intake-preview").content.cloneNode(true));
+      for (const field of panel.querySelectorAll("input, select, textarea, button")) field.disabled = true;
+      panel.querySelector("form").onsubmit = event => event.preventDefault();
+      return;
+    }
     assess(panel,preview,submissions).catch(e=>message(panel,e.message));
     window.scrollTo(0,0);
   }
@@ -665,11 +638,32 @@ async function viewAs(panel) {
 
 function founderHome() {
   const header=document.querySelector(".workspace-header");
-  const nav=el("nav",null,"workspace-nav sage-nav");
-  nav.setAttribute("aria-label","Founder console");
-  header.append(nav,logout("/login"));
-  const tabs=[["customers","Customers",customers],["view-as","View as",viewAs],["users","Users & access",admin],["activity","Activity",activity]].map(([key,label,show])=>({key,label,show,nav}));
-  const key=location.hash.slice(1);
-  navigate(tabs,tabs.some(t=>t.key===key)?key:"customers");
+  const menu = el("select", null, "founder-menu");
+  menu.setAttribute("aria-label", "Internal management section");
+  const sections = new Map([
+    ["customers", ["Customer Review", customers]],
+    ["users", ["Manage Users", admin]],
+    ["view-as", ["View as", viewAs]],
+    ["activity", ["Activity Log", activity]],
+  ]);
+  for (const [key, [label]] of sections) {
+    const option = el("option", label);
+    option.value = key;
+    menu.append(option);
+  }
+  const exit = logout("/login");
+  exit.className = "workspace-logout";
+  header.append(menu, exit);
+  async function render() {
+    const key = location.hash.slice(1);
+    menu.value = sections.has(key) ? key : "customers";
+    const panel = el("section", null, "panel workspace-page founder-page");
+    root.replaceChildren(panel);
+    try { await sections.get(menu.value)[1](panel); }
+    catch (error) { message(panel, error.message); }
+  }
+  menu.onchange = () => { location.hash = menu.value; };
+  window.addEventListener("hashchange", render);
+  render();
 }
 boot().catch(e=>message(root,e.message));

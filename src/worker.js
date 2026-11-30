@@ -68,6 +68,9 @@ async function admin(request,env){
  const email=request.headers.get('oai-authenticated-user-email');
  if(!email)return Response.redirect(new URL('/signin-with-chatgpt?return_to=%2Fadmin',request.url),302);
  if(!env.ADMIN_EMAIL || email.toLowerCase()!==env.ADMIN_EMAIL.toLowerCase())return html(header('')+'<main id="main" class="privacy-content wrap"><h1>Team access only</h1><p>This page is restricted to the configured Nook administrator.</p><a class="button dark" href="/">Back to Nook</a></main>'+footer(),'Team access | Nook',false,403);
+ return intakePage(env);
+}
+async function intakePage(env){
  try{const result=await env.DB.prepare('SELECT * FROM site_submissions ORDER BY created_at DESC LIMIT 200').all();
  const rows=result.results.map(r=>`<tr><td>${esc(new Date(r.created_at).toLocaleDateString('en-US',{timeZone:'America/New_York'}))}<br><small>${esc(r.id)}</small></td><td>${esc(r.contact_name)}<br>${esc(r.company)}<br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br>${esc(r.phone)}</td><td>${esc(r.site_name)}<br>${esc(r.location)}, ${esc(r.country)}<br>${esc(r.site_type)}</td><td>${esc(r.available_power)}<br>${esc(r.power_status)}<br>${esc(r.timeline)}</td><td><details><summary>View details</summary><pre>${esc(r.details||'No additional notes.')}<br>Relationship: ${esc(r.site_control)}<br>Consent: ${esc(r.consent_version)}</pre></details></td></tr>`).join('');
  return html(header('')+`<main id="main" class="wrap" style="padding-top:50px;padding-bottom:70px;max-width:1600px"><p class="eyebrow">Nook team</p><h1 style="font-size:2.5rem;margin:20px 0">Site submissions</h1><p style="margin-bottom:25px">Showing the most recent ${result.results.length} submissions. This page is private.</p><table class="admin-table"><thead><tr><th>Received</th><th>Contact</th><th>Site</th><th>Power & timing</th><th>Notes</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No submissions yet.</td></tr>'}</tbody></table></main>`+footer(),'Site submissions | Nook');
@@ -90,7 +93,7 @@ async function serveStudy(request, env, path) {
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
  const archive = path === '/site-files/models.zip';
- const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':'case.txt'),url));
+ const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':path==='/site-files/preview.html'?'preview.txt':'case.txt'),url));
  if (!asset.ok) return json({error:'Study file unavailable'},503);
  const headers = new Headers(securityHeaders);
  headers.set('Cache-Control','private, no-store');
@@ -103,9 +106,10 @@ export default {async fetch(request,env={}){
  const url=new URL(request.url);const path=url.pathname.replace(/\/$/,'')||'/';
  const portalOrigin=env.PORTAL_ORIGIN||url.origin;
  const internal = url.origin === internalOrigin;
+ if (path === '/admin' && env.PORTAL_ORIGIN) return Response.redirect(internalOrigin+'/portal',302);
  if (path === '/admin-login') return Response.redirect(internalOrigin + '/login',302);
- if (internal && !['/', '/portal','/login','/portal.js','/styles.css','/portal-photo.jpg','/favicon.svg','/site-files/study.html','/site-files/models.zip'].includes(path) && !['/nook-studies/orchard/orchard.jpg','/nook-studies/woodlands/last-light.jpg','/nook-studies/study-calculator.js'].includes(path) && !path.startsWith('/api/internal/')) return json({error:'Unknown route'},404);
- if (path==='/site-files/study.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
+ if (internal && !['/', '/portal','/login','/intake','/portal.js','/styles.css','/portal-photo.jpg','/favicon.svg','/site-files/study.html','/site-files/preview.html','/site-files/models.zip'].includes(path) && !['/nook-studies/orchard/orchard.jpg','/nook-studies/woodlands/last-light.jpg','/nook-studies/study-calculator.js','/nook-studies/site-detail.js','/nook-studies/gpu-economics.js','/nook-studies/model.mjs','/nook-studies/site-scenarios.mjs'].includes(path) && !path.startsWith('/api/internal/')) return json({error:'Unknown route'},404);
+ if (path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
  if (env.SITE_ASSETS && /^\/nook-studies(?:\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?)*\/?$/.test(url.pathname) && ['GET','HEAD'].includes(request.method)) return env.SITE_ASSETS.fetch(request);
 
  if(!internal && ['/login','/portal'].includes(path)&&url.origin!==portalOrigin)return Response.redirect(portalOrigin+path+url.search,302);
@@ -116,6 +120,13 @@ export default {async fetch(request,env={}){
    const headers=new Headers();
    for(const key of ['Cookie','Content-Type','Origin'])if(request.headers.has(key))headers.set(key,request.headers.get(key));
    return fetch(new URL(url.pathname+url.search,upstream),{method:request.method,headers,body:['GET','HEAD'].includes(request.method)?undefined:request.body,redirect:'manual'});
+ }
+ if(internal && path==='/intake'){
+   if(request.method!=='GET')return json({error:'Method not allowed'},405);
+   if(!request.headers.get('Cookie'))return Response.redirect(internalOrigin+'/login',302);
+   const identity=await fetch(new URL('/api/internal/me',env.CONVEX_SITE_URL),{method:'POST',headers:{Origin:internalOrigin,Cookie:request.headers.get('Cookie'),'Content-Type':'application/json'},body:'{}'});
+   if(!identity.ok || !(await identity.json()).admin)return json({error:'Founder access required'},403);
+   return intakePage(env);
  }
  if(path.startsWith('/api/capacity/'))return capacityAPI(request,env);
  if(path==='/api/submissions'){if(request.method!=='POST')return json({error:'Method not allowed'},405,{Allow:'POST'});return submitSite(request,env);}

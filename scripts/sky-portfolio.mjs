@@ -1,23 +1,13 @@
 import {generateSite} from '../examples/skyharbour-two-sites/generate.mjs';
 import {generateSkyHarbour, PARAMETERS} from '../examples/skyharbour/generate.mjs';
-import {analyze} from '../src/capacity/model.mjs';
+import {siteScenarios} from '../src/capacity/site-scenarios.mjs';
 
 const parameters = {...PARAMETERS, pue:1.3};
-const profiles = {};
+const profiles = {}, traces = {};
 for (const code of ['SGR','BNA','SWF']) {
   const sample = code === 'SWF' ? generateSkyHarbour('electrified') : generateSite(code.toLowerCase());
-  const {scenarios, hours, minRaw} = analyze(sample.data, parameters, {includeTraces:false});
-  profiles[code] = scenarios.map((s, i) => {
-    // The unbuffered baseline must fit every interval of the year.
-    const facility = i ? s.facility : minRaw * (1 - parameters.margin / 100);
-    const it = facility / parameters.pue;
-    return {facility, it, battery:s.power, energy:s.energy, capex:it*parameters.dcCapex+s.battCapex+parameters.enabling,
-      energyKWh:i ? s.energyExtra : facility*hours,
-      demandKWMonths:i ? (s.bill-s.energyExtra*parameters.energyRate)/parameters.demandRate : facility*12,
-      otherOpex:it*parameters.opex+parameters.lease+s.battCapex*parameters.battOM/100,
-      batteryCapex:s.battCapex, badDays:i ? s.dispatch.badDays : 0, unmetKWh:i ? s.dispatch.unmetEnergy : 0,
-      shortfallHours:i ? s.dispatch.shortfallHours : 0, sameTargetNoBattery:scenarios[0].it};
-  });
+  profiles[code]=siteScenarios(sample.data,parameters);
+  traces[code]={start:sample.data.dates[0],dt:sample.data.dt,load:sample.data.load};
 }
 const groups = {
   'Operating':['SGR|Sugar Land Regional, TX','BNA|Nashville International, TN','OPF|Miami-Opa locka Executive, FL','SJC|San José Mineta International, CA','CMA|Camarillo, CA','DVT|Phoenix Deer Valley, AZ','ADS|Addison, TX','APA|Centennial, CO'],
@@ -33,4 +23,4 @@ const sites = Object.entries(groups).flatMap(([status, rows])=>rows.map(row=>{
   const [code, name]=row.split('|');
   return {code, name, status, acres:leaseAcres[code], profile:profiles[code] ? code : 'SGR'};
 }));
-console.log(JSON.stringify({parameters, profiles, sites}));
+console.log(JSON.stringify({parameters, profiles, sites, traces}));

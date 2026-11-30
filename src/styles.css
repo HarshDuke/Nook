@@ -128,3 +128,9 @@
 @media(max-width:700px){.portal-shell .workspace-header {padding:0 12px;gap:12px;min-height:60px}.sage-group {gap:12px}.workspace-header .portal-brand {font-size:30px}.preview-row {flex-wrap:wrap}}
 .portal-shell .customer-directory .preview-row button {background:transparent;color:#193f2e;font-weight:700;padding:4px 0;margin:0}
 .customer-directory .preview-row a {color:#355b41;text-underline-offset:4px}
+.portal-shell .workspace-header .founder-menu{width:auto;max-width:60vw;margin:0;background:#e3ebd8;color:#193b2c;border:1px solid #ccd7c2;border-radius:8px;padding:9px 12px;font:600 16px var(--sans)}
+.portal-shell .founder-page{background:transparent;border:0;box-shadow:none}
+.review-grid{overflow:auto;margin:28px 0 0}.review-line{min-width:530px;display:grid;grid-template-columns:2fr 1fr 1.2fr 1.4fr;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid #ced9cb}
+.portal-shell .review-line button{justify-self:start;background:transparent;color:#244533;margin:0;padding:6px 0}.review-line button[aria-pressed=true]{text-decoration:underline;text-underline-offset:5px}
+.review-heading{font-size:13px;color:#526658}.preview-action{justify-self:start;padding:7px 12px;border-radius:6px;background:#e1e8d4;color:#234332;text-decoration:none}
+.review-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:22px 0;padding:20px;border:1px solid #cdd8c7;border-radius:8px}

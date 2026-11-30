@@ -59,7 +59,7 @@ const handler = httpActionGeneric(async (ctx, req) => {
   const origin = internal ? "https://internal.nookinfra.com" : process.env.PORTAL_ORIGIN,
     client = process.env.WORKOS_CLIENT_ID,
     secret = process.env.WORKOS_API_KEY;
-  if (!origin || !client || !secret)
+  if (!process.env.PORTAL_ORIGIN || !origin || !client || !secret)
     return response({ error: "Portal setup is pending." }, 503);
   const url = new URL(req.url),
     op = url.pathname.split("/").pop();
@@ -71,12 +71,12 @@ const handler = httpActionGeneric(async (ctx, req) => {
   )
     return response({ error: "Invalid request" }, 403);
   if (req.method === "GET" && op === "google") {
-    const state = random(),
+    const state = (internal ? "founder." : "") + random(),
       auth = new URL("https://api.workos.com/user_management/authorize");
     auth.search = new URLSearchParams({
       client_id: client,
       provider: "GoogleOAuth",
-      redirect_uri: origin + (internal ? "/api/internal/callback" : "/api/portal/callback"),
+      redirect_uri: process.env.PORTAL_ORIGIN + "/api/portal/callback",
       response_type: "code",
       state,
     });
@@ -85,10 +85,19 @@ const handler = httpActionGeneric(async (ctx, req) => {
     return result;
   }
   if (req.method === "GET" && op === "callback") {
+    // WorkOS returns to the registered portal callback. Only the internal host
+    // has the founder flow’s host-only state cookie and may finish this exchange.
+    const incoming = url.searchParams.get("state") || "";
+    if (!internal && /^founder\.[a-f0-9]{32}$/.test(incoming)) {
+      const dest = new URL("https://internal.nookinfra.com/api/internal/callback");
+      dest.searchParams.set("state", incoming);
+      dest.searchParams.set("code", url.searchParams.get("code") || "");
+      return redirect(dest.href);
+    }
     const state = read(req, "state");
     const fail = () => redirect(origin + "/login?error=google");
     if (
-      !state ||
+      !state || internal !== state.startsWith("founder.") ||
       state !== url.searchParams.get("state") ||
       !url.searchParams.get("code")
     )
