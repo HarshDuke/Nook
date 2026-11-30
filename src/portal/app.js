@@ -182,20 +182,58 @@ async function assess(p, preview = false, submissions = []) {
       el("p", row.site + " · " + row.address + " · " + date(row._creationTime)),
     );
 }
+function showSkyCampus(panel,page) {
+  const options=Array.from(document.querySelector("#sky-campuses").content.querySelectorAll("option"));
+  const url=new URL(location.href);
+  const selected=options.find(o=>o.value===url.searchParams.get("campus")) || options[0];
+  if(page==="Studies"){
+    panel.classList.add("study-panel");
+    const frame=el("iframe");
+    frame.title="Sky Harbour campus study";
+    frame.src="/site-files/study.html?campus="+encodeURIComponent(selected.value);
+    panel.append(frame);
+    return;
+  }
+  const picker=el("div",null,"campus-picker");
+  const detail=el("div",null,"campus-detail");
+  function select(option){
+    const code=option.value;
+    url.searchParams.set("campus",code);
+    history.replaceState(null,"",url);
+    for(const item of picker.children) item.setAttribute("aria-pressed",String(item.dataset.code===code));
+    const photo=el("img");
+    photo.src="/nook-studies/campuses/"+code+".jpg";
+    photo.alt="Image from Sky Harbour’s "+option.textContent+" campus page";
+    const actions=el("div",null,"campus-actions");
+    const study=el("a","View Study →");
+    const destination=new URL(url);
+    destination.hash="studies";
+    study.href=destination.href;
+    actions.append(el("span","In study"),study);
+    detail.replaceChildren(photo,actions);
+  }
+  for(const option of options){
+    const item=button(option.textContent,()=>select(option));
+    item.dataset.code=option.value;
+    picker.append(item);
+  }
+  panel.append(el("h1","Sky Harbour sites"),picker,detail);
+  select(selected);
+}
 async function company(p, name, page, previewRows) {
+  if (name === "Sky Harbour") {
+    const reports=previewRows ?? await api("sites");
+    const shared=["Sugar Land Regional Airport","Nashville International Airport"].every(site=>reports.some(r=>r.site===site));
+    if (!shared) {
+      p.append(el("p","The portfolio study has not been shared."));
+    } else {
+      showSkyCampus(p,page);
+    }
+    return;
+  }
   p.append(el("h1", page === "Sites" ? name + " sites" : "Site studies"));
   const rows = previewRows ?? await api("sites");
   if (!rows.length) p.append(el("p", "Your shared analyses will appear here."));
-  if (page === "Studies" && name === "Sky Harbour" && ["Sugar Land Regional Airport", "Nashville International Airport"].every(site => rows.some(r => r.site === site))) {
-    const study = el("div", null, "study-entry");
-    study.append(el("h2", "How much compute could the hangars support?"), el("p", "Compare site capacity, battery sizing and project returns."));
-    for (const [label, path] of [["Open full study ↗", "study.html"], ["Download models and data (ZIP)", "models.zip"]]) {
-      const link = el("a", label);
-      link.href = "/site-files/" + path;
-      study.append(link);
-    }
-    p.append(study, el("h3", "Earlier campus reports · PUE 1.25"));
-  }
   for (const row of rows) {
     p.append(
       button(row.site, async () => {

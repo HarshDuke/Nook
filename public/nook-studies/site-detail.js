@@ -7,6 +7,14 @@ const million=n=>(n<0?'−':'')+'$'+(Math.abs(n)/1e6).toFixed(2)+'M';
 const mw=n=>(n/1000).toFixed(2)+' MW';
 const names=['No Battery','Low Battery','High Battery'];
 sites.forEach((s,i)=>$('campus').add(new Option(s.name,i)));
+const initialCampus=new URLSearchParams(location.search).get('campus');
+const initialIndex=sites.findIndex(site=>site.code===initialCampus);
+if(initialIndex>=0) $('campus').selectedIndex=initialIndex;
+if(window.frameElement) {
+  document.querySelector('main > header').hidden=true;
+  document.querySelector('main > header').style.display='none';
+  new ResizeObserver(()=>{window.frameElement.style.height=document.querySelector('main').offsetHeight+36+'px'}).observe(document.querySelector('main'));
+}
 for(const [id,title] of Object.entries({power:'Site power',fleet:'Compute capacity',revenue:'GPU rental revenue',cost:'Project costs',returns:'Project returns'})){
   const panel=elem('details',''),summary=elem('summary',title),metric=elem('output',''),body=elem('div','');
   metric.id=id+'Value';body.id=id;body.className='body';summary.append(metric);panel.append(summary,body);$('sections').append(panel);
@@ -122,4 +130,10 @@ $('request').onsubmit=async event=>{
   }catch{$('requestStatus').textContent='Could not save. Please try again.'}
   finally{$('send').disabled=false;$('note').readOnly=false}
 };
-$('campus').onchange=()=>{$('note').value='';requestId=null;loadSite()};loadSite();
+$('campus').onchange=()=>{
+  if(window.frameElement){
+    const url=new URL(parent.location.href);
+    url.searchParams.set('campus',sites[$('campus').value].code);
+    parent.history.replaceState(null,'',url);
+  }
+$('note').value='';requestId=null;loadSite()};loadSite();

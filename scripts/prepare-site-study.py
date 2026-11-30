@@ -39,7 +39,11 @@ with tempfile.TemporaryDirectory() as temp:
     two=work/'skyharbour-two-sites'
     stewart=work/'skyharbour'
     portfolio=subprocess.check_output(['node','scripts/sky-portfolio.mjs'],cwd=root,text=True).strip()
-    preview_data=portfolio
+    featured=json.loads((root/'src/portal/featured-campuses.json').read_text())
+    preview=json.loads(portfolio)
+    catalog={site['code']:site for site in preview['sites']}
+    preview['sites']=[catalog[code] for code in featured]
+    preview_data=json.dumps(preview,separators=(',',':'))
     compact=json.loads(portfolio)
     (target/'sites.json').write_text(json.dumps(compact['sites']))
     del compact['traces']
