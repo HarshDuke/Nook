@@ -149,3 +149,5 @@
 .portal-shell .users-directory button{display:inline-block;margin:2px 5px 2px 0;padding:5px 8px;color:#254833;background:#e2ebda;font-size:14px}
 .portal-shell .users-directory td:first-child button{background:transparent;padding-left:0;font-weight:650;text-align:left}
 .users-directory .user-status{display:inline-block;margin-right:8px;text-transform:capitalize}
+
+.campus-address{margin-top:1rem;font-style:normal;line-height:1.45}.campus-address strong{display:block;margin-bottom:.2rem}

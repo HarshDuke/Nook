@@ -1,6 +1,22 @@
 {
-  "SGR": "Sugar Land Regional Airport",
-  "BNA": "Nashville International Airport",
-  "SWF": "New York Stewart International Airport",
-  "OPF": "Miami-Opa locka Executive Airport"
+  "SGR": {
+    "name": "Sugar Land Regional Airport",
+    "street": "132 Lee Duggan Dr",
+    "city": "Sugar Land, TX 77498"
+  },
+  "BNA": {
+    "name": "Nashville International Airport",
+    "street": "1480 Murfreesboro Pike",
+    "city": "Nashville, TN 37217"
+  },
+  "DVT": {
+    "name": "Phoenix Deer Valley Airport",
+    "street": "180 E Deer Valley Dr",
+    "city": "Phoenix, AZ 85024"
+  },
+  "OPF": {
+    "name": "Miami-Opa locka Executive Airport",
+    "street": "4051 NW 145th St, Suite 3",
+    "city": "Opa-locka, FL 33054"
+  }
 }

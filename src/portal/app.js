@@ -209,8 +209,10 @@ function showSkyCampus(panel,page) {
     const destination=new URL(url);
     destination.hash="studies";
     study.href=destination.href;
-    actions.append(el("span","In study"),study);
-    detail.replaceChildren(photo,actions);
+    actions.append(el("span","Status: In study"),study);
+    const address=el("address",null,"campus-address");
+    address.append(el("strong","Address"),el("div",option.dataset.street),el("div",option.dataset.city));
+    detail.replaceChildren(photo,actions,address);
   }
   for(const option of options){
     const item=button(option.textContent,()=>select(option));
