@@ -55,12 +55,13 @@ async function initializeAccounts(db) {
 async function configuredType(db, person) {
   return person.company ? person.memberType || (await by(db,"companyProfiles","name",person.company))?.accountType : person.accountType;
 }
-async function issue(db, p, digest, verified, founderEmail) {
+async function issue(db, p, digest, verified, founderEmail, googleEmail) {
   await db.insert("sessions", {
     person: p._id,
     digest,
     verified,
     ...(founderEmail ? { founderEmail } : {}),
+    ...(googleEmail ? { googleEmail } : {}),
     epoch: p.epoch,
     expires: Date.now() + (verified ? 7 * DAY : 1800000),
   });
@@ -121,7 +122,7 @@ export const google = mutation({
       else await db.patch(p._id, { subject: a.subject, name: a.name });
     }
     if (prior) await db.delete(prior.session._id);
-    await issue(db, p, a.fresh, true);
+    await issue(db, p, a.fresh, true, undefined, email);
   },
 });
 async function setCode(db, person, digest) {
@@ -206,6 +207,7 @@ export const portal = mutation({
         await db.patch(p._id, { lastActive: Date.now() });
       return {
         name: s.verified ? p.name : "Invited guest",
+        email: s.verified ? s.founderEmail || s.googleEmail || p.email || null : null,
         status: p.status,
         linked: s.verified,
         company: s.verified ? p.company : null,
@@ -221,7 +223,7 @@ export const portal = mutation({
       throw Error("Verified membership required");
     if (a.op === "view") {
       const page = clean(i.page,100);
-      if (!["What is Nook","For Site Owners","Assess Your Site","Need compute?","Site Owners","Want compute?","Sites","Studies",p.company].includes(page))
+      if (!["What is Nook","For Site Owners","Assess Your Site","Need compute?","Site Owners","Want compute?","One Compute","Sites","Studies",p.company].includes(page))
         throw Error("Unknown page");
       await log(db,p._id,"Viewed page",page);
       return true;

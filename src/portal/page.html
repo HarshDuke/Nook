@@ -25,36 +25,62 @@
 <div><dt>Expanded service</dt><dd>Sites where a utility upgrade or new substation connection can support more load.</dd></div>
 </dl></section>
 </template>
-<script src="/portal.js?v=compute-guide" defer></script>
+<script src="/portal.js?v=limestone" defer></script>
 
 <template id="owner-guide">
-<section class="host-hero"><div><p class="eyebrow light">For site owners</p><h1>Your power connection could earn its keep.</h1><p>A warehouse can be full and still have spare electrical capacity. Nook works with owners to see whether a small data center can fit beside the business they already run.</p><button data-assess>Assess your site ↗</button></div><img alt="Illustrative compact Nook module and battery beside an existing access lane" src="/nook-studies/orchard/orchard.jpg"></section>
-<div class="host-body">
-<section><h2>What you bring. What Nook builds.</h2><div class="host-pair"><article><h3>You host the site</h3><p>A portion of the property, access to power, and a clear picture of what your operation needs. A cold store with seasonal peaks, a factory that added a second service, or a campus with room at its substation could all be worth a look.</p></article><article><h3>Nook develops the data center</h3><p>We assess the connection, lay out the modules, cooling and fiber, and seek a compute customer. That customer supplies the servers. If the site works, we negotiate what you earn for hosting it and who pays for electricity, equipment and upgrades.</p></article></div></section>
-<section class="host-example"><h2>Your busiest day matters more than your average bill.</h2><p>Take a facility with a confirmed 10 MW service and a 6 MW peak. That leaves 4 MW at its busiest moment. Holding back 5% of that margin and allowing 1.25 MW of facility power for each MW of computing equipment gives <strong>3.04 MW of IT capacity</strong> in this example.</p><p>A short spike may be something a battery can cover. A long afternoon at peak may exhaust it. We replay the meter readings in order, including the time needed to recharge, and reserve capacity for the loads you plan to add.</p></section>
-<section><h2>What we check with you</h2><dl class="host-list"><div><dt>Operations and growth</dt><dd>Which equipment must always have power? What happens during a defrost cycle, a shift change or a heat wave? A new production line or tenant changes the capacity available.</dd></div><div><dt>Power costs and site income</dt><dd>We compare the extra energy and monthly peak-demand charges with the proposed lease economics. We agree on metering, cost allocation and any operating limits before moving forward.</dd></div><div><dt>Fit on the ground</dt><dd>We look for a practical route from the service entrance to the module, fiber availability, maintenance access and enough separation for cooling noise. We review utility, landlord and permitting requirements with you.</dd></div></dl></section>
-<section><h2>Start with what you have.</h2><p>Send the address, site type, utility and a recent bill. If the first look is promising, we’ll ask for a year of hourly or 15-minute meter readings, the service agreement or electrical one-line diagram, 12 months of bills and your expansion plans. Your facilities team or utility may already have the interval export.</p><p>You’ll receive a comparison of usable compute capacity with and without storage, the assumptions behind it, and the questions to resolve before discussing a lease.</p><button data-assess>Assess your site ↗</button></section></div>
+  <div class="limestone-wrap">
+    <section class="limestone-hero">
+      <div>
+        <h1>Turn spare capacity into <em>site revenue.</em></h1>
+        <p>Monetize your existing land and power connection. We work with warehouses, cold storage, manufacturers, retailers, logistics hubs, and other commercial and industrial sites.</p>
+      </div>
+      <img class="limestone-art" src="/nook-studies/limestone/site-layout.svg" width="520" height="300" alt="Two Nook modules beside an industrial building on its existing power connection">
+    </section>
+    <section class="owner-terms" aria-label="Working with Nook">
+      <article><h2>Nook handles development</h2><p>We assess your site, develop it, and manage the commercial contract. You collect the revenue.</p></article>
+      <article><h2>Your business comes first</h2><p>Our energy management system uses spare capacity and is designed to protect your energy bill, reliability, and uptime.</p></article>
+      <article><h2>An independent partner</h2><p>Nook is an independent, AI-first developer. We develop around your site, with clear contract terms and no equipment purchase.</p></article>
+    </section>
+    <section class="owner-start">
+      <h2>How to get started</h2>
+      <ol>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg><button type="button" class="assessment-link" data-assess>Assess your site</button></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v7M5 3v18h7m6-7 2 2-4 4-3 1 1-3ZM8 8h7m-7 4h5"/></svg>Sign a contract</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-5 9 5M5 10h14M7 12v5m5-5v5m5-5v5M4 20h16"/></svg>Get revenue</li>
+      </ol>
+      <button type="button" class="assessment-cta" data-assess>See if your site qualifies <span aria-hidden="true">↗</span></button>
+    </section>
+    <dialog class="owner-assessment" aria-labelledby="owner-assessment-title">
+      <h2 id="owner-assessment-title">Assess your site</h2>
+      <button type="button" aria-label="Close assessment">×</button>
+      <p>Share your site’s location, power availability, and connectivity with Nook.</p>
+      <button type="button" class="assessment-cta" data-open-form>Open site assessment</button>
+    </dialog>
+  </div>
 </template>
 <template id="compute-guide">
-  <section class="host-hero compute-hero">
-    <div><p class="eyebrow light">For compute operators</p>
-      <h1>Bring your racks. Start with power.</h1>
-      <p>Nook develops modular data centers beside facilities with power already on site. If you have hardware to deploy, we can evaluate a first block of capacity around your racks, your workload and your target date.</p>
-      <a class="button lime" href="#capacity-brief">Plan a deployment ↓</a>
-    </div>
-    <figure><img src="/nook-studies/woodlands/last-light.jpg" alt="A compact data center tucked into woodland at dusk"><figcaption>Concept rendering</figcaption></figure>
-  </section>
-  <div class="host-body">
-    <section><h2>A shorter path to first power</h2><p>A new grid connection can put an entire deployment on the same clock. We start with an existing connection, check the host’s busiest hours and identify the first block of IT power the site could support. You can evaluate that block while we establish what a later phase would require.</p></section>
-    <section><h2>What to verify before placing hardware</h2>
-      <dl class="host-list">
-        <div><dt>Delivery date</dt><dd>Review which milestones are complete and which still control the date, from utility approval and fiber delivery to equipment installation and commissioning.</dd></div>
-        <div><dt>Power through a peak or outage</dt><dd>Compare continuous IT capacity with capacity that depends on storage or a flexible workload. We review host peaks, battery runtime and recharge, and the backup plan for a grid outage separately.</dd></div>
-        <div><dt>Hardware and people on site</dt><dd>Agree on who can enter the module, how technicians reach your racks and who responds after hours. Review fire protection, emergency shutdown and battery placement against the proposed layout.</dd></div>
-        <div><dt>Cooling and connectivity</dt><dd>Match rack density and cooling to your hardware. Check carrier routes, latency to your other infrastructure and whether a second fiber path shares the same point of failure.</dd></div>
-        <div><dt>Cost per usable kW</dt><dd>Compare the capacity charge, electricity, peak-demand charges and network costs at your expected utilization. Price any backup or expansion you need as part of the same comparison.</dd></div>
-      </dl>
+  <div class="limestone-wrap">
+    <section class="limestone-hero">
+      <h1>Nook is the <em>fastest, cleanest, safest,</em> and most <em>flexible</em> way to meet your AI workloads and compute requirements.</h1>
+      <img class="limestone-art" src="/nook-studies/limestone/gpu-racks.svg" width="520" height="300" alt="A pair of GPU racks with individual server trays">
     </section>
-    <section id="capacity-brief" tabindex="-1"><h2>Plan your first deployment</h2><p>Send your Nook contact your target region, first-phase IT megawatts, rack count and kW per rack, cooling requirements, and earliest useful delivery date. Tell us how long the workload can tolerate an interruption and where the network needs to connect.</p><p>With that brief, we can screen sites and discuss usable capacity, the steps to energization and the open questions for your engineering team.</p></section>
+    <section class="compute-benefits" aria-label="One Compute benefits">
+      <details name="compute-benefit" open>
+        <summary><span aria-hidden="true">01</span>Fast</summary>
+        <p>Nook uses existing grid capacity to bring compute live in a few months instead of waiting years for a new connection.</p>
+      </details>
+      <details name="compute-benefit">
+        <summary><span aria-hidden="true">02</span>Cleanest</summary>
+        <p>Grid-connected sites can tap local renewables. We assess the power mix and cooling water needs against your sustainability goals.</p>
+      </details>
+      <details name="compute-benefit">
+        <summary><span aria-hidden="true">03</span>Safe</summary>
+        <p>Know who handles your sensitive data and what they retain. Specify zero data retention (ZDR) requirements for Nook and its subvendors.</p>
+      </details>
+      <details name="compute-benefit">
+        <summary><span aria-hidden="true">04</span>Flexible</summary>
+        <p>Neo-clouds and hyperscalers can bring their own GPUs to a Nook powered shell. You can also rent GPUs directly or use Nook’s inference stack by the token.</p>
+      </details>
+    </section>
   </div>
 </template>

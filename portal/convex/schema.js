@@ -45,6 +45,7 @@ export default defineSchema({
     expires: num,
     verified: v.boolean(),
     founderEmail: maybe,
+    googleEmail: maybe,
   }).index("digest", ["digest"]),
   activity: defineTable({
     person: v.id("people"),

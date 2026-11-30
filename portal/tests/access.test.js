@@ -87,7 +87,7 @@ test("invite, identity link, company access, approval, audit and revocation", as
     google("imposter@example.org", "wrong", "temporary"),
   ).rejects.toThrow();
   await google("personal@example.org", "pilot", "temporary");
-  expect((await op("pilot", "me")).company).toBe("Sky Harbour");
+  expect(await op("pilot", "me")).toMatchObject({company:"Sky Harbour", email:"personal@example.org"});
   expect(
     (await op("admin", "dashboard")).people.filter(
       (p) => p.email === "personal@example.org",

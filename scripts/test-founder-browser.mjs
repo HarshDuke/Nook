@@ -33,7 +33,7 @@ try {
         const payload=req.postDataJSON();
         if (op==='saveAccount') Object.assign(fixture.companyProfiles.find(p=>p.name===payload.name),{status:payload.status,accountType:payload.accountType});
         if (op==='saveUser') fixture.people[0].company=payload.company;
-        const data={issueCode:{code:"test-code-"+ops.filter(x=>x==="issueCode").length},saveAccount:true,saveUser:true,me:authenticated?{admin:true,status:'approved',linked:true}:null,dashboard:fixture,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
+        const data={issueCode:{code:"test-code-"+ops.filter(x=>x==="issueCode").length},saveAccount:true,saveUser:true,me:authenticated?{admin:url.origin===internal,name:'Sample owner',email:'owner@example.org',status:'approved',linked:true,accountType:'Site'}:null,dashboard:fixture,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
         return route.fulfill({status:data?200:403,contentType:'application/json',body:JSON.stringify(data||{})});
       }
       const res=await worker.fetch(new Request(url),env);
@@ -83,14 +83,27 @@ try {
     await page.getByText('Read-only preview',{exact:true}).waitFor();
     await page.getByRole('link',{name:'Site Owners',exact:true}).click();
     await page.getByRole('button',{name:/Assess your site/}).first().click();
-    assert.ok(await page.getByRole('button',{name:'Submit site'}).isDisabled());
+    const assessment = page.getByRole('dialog',{name:'Assess your site'});
+    await assessment.waitFor();
+    assert.equal(await assessment.locator('input, select, textarea').count(),0);
+    await assessment.getByRole('button',{name:'Close assessment'}).click();
+    await page.getByRole('link',{name:'One Compute',exact:true}).click();
+    const flexible = page.locator('.compute-benefits details').filter({hasText:'Flexible'});
+    await flexible.locator('summary').click();
+    assert.ok(await flexible.locator('p').isVisible());
     await page.getByRole('link',{name:/Exit preview/}).click();
     await menu.waitFor();
     assert.equal(await menu.inputValue(),'view-as');
     assert.ok(!ops.some(op=>['submit','share','approve'].includes(op)));
+    await page.goto(app+'/login?error=google');
+    await page.getByText('Signed in as owner@example.org').waitFor();
+    await page.getByRole('button',{name:'Continue to workspace'}).click();
+    await page.getByText('owner@example.org',{exact:true}).waitFor();
+    await page.locator('.limestone-guide').waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Assess Your Site',exact:true}).isVisible(),false);
     authenticated=false;
     await page.goto(app+'/portal');
-    await page.getByRole('link',{name:'Want compute?',exact:true}).waitFor();
+    await page.getByRole('link',{name:'One Compute',exact:true}).waitFor();
     assert.equal(await page.getByRole('group',{name:'Sky Harbour workspace'}).count(),0);
     await page.goto(internal+'/portal');
     await page.getByRole('button',{name:'Continue with Google'}).waitFor();

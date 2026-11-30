@@ -96,9 +96,21 @@ const logout = (destination = "/") =>
     await api("logout");
     location.assign(destination);
   });
-function login() {
+function login(me) {
   const p = el("section", null, "panel login-panel");
   root.replaceChildren(p);
+  if (me?.linked) {
+    const identity = me.email || me.name;
+    p.append(el("h1", "Your Nook account"), el("p", "Signed in as " + identity));
+    if (new URLSearchParams(location.search).has("error"))
+      message(p, "The last Google sign-in did not finish. Your existing Nook session is still active.");
+    p.append(button("Continue to workspace", () => location.assign("/portal")),
+      button("Sign out and switch Google account", async () => {
+        await api("logout");
+        location.assign(apiPath + "google");
+      }));
+    return;
+  }
   if (internalConsole) {
     p.append(el("h1", "Nook internal"), el("p", "Sign in with your founder Google account."), google());
     if (location.search.includes("error=google")) message(p, "This account could not sign in.");
@@ -118,7 +130,7 @@ function login() {
   if (location.search.includes("error=google"))
     message(
       p,
-      "Sign-in could not be completed. Use your invited Google account or contact Nook.",
+      "Google sign-in did not finish. Start again in this tab, or use your personal login code.",
     );
   form(p, [["code", "Login code", true]], "Use code", async (data) => {
     await api("code", data);
@@ -139,13 +151,16 @@ function overview(panel, openAssessment) {
   };
 }
 function owners(panel, openAssessment) {
-  panel.className = "owner-guide";
+  panel.className = "limestone-guide";
   panel.append(document.querySelector("#owner-guide").content.cloneNode(true));
-  for (const action of panel.querySelectorAll("[data-assess]")) action.onclick = openAssessment;
+  const dialog = panel.querySelector(".owner-assessment");
+  for (const action of panel.querySelectorAll("[data-assess]")) action.onclick = () => dialog.showModal();
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.querySelector("[data-open-form]").onclick = () => { dialog.close(); openAssessment(); };
 }
 
 function compute(panel) {
-  panel.className = "compute-guide";
+  panel.className = "limestone-guide";
   panel.append(document.querySelector("#compute-guide").content.cloneNode(true));
 }
 
@@ -646,18 +661,15 @@ async function activity(p) {
 
 }
 async function boot() {
-  if (["/login", "/admin-login"].includes(location.pathname)) {
-    login();
-    return;
-  }
   let me;
   try { me = await api("me"); } catch {
     if (internalConsole) return login();
   }
+  if (["/login", "/admin-login"].includes(location.pathname)) return login(me);
   if (internalConsole) {
     if (!me?.admin) return login();
     const params = new URLSearchParams(location.search);
-    if (!params.has("preview")) return founderHome();
+    if (!params.has("preview")) return founderHome(me);
     const org = params.get("preview");
     const view = await api("preview", {company:org, person:params.get("person"), public:params.has("public")});
     const banner = el("aside", null, "preview-banner");
@@ -674,7 +686,7 @@ async function boot() {
     document.querySelector(".workspace-header").before(note);
   }
   const member = me?.linked && me.status === "approved";
-  viewerHome({company:member ? me.company : "", member, accountType:member ? me.accountType : null});
+  viewerHome({identity: me, company:member ? me.company : "", member, accountType:member ? me.accountType : null});
 }
 
 function navigate(tabs, initial, current, parent = root) {
@@ -708,7 +720,15 @@ function navigate(tabs, initial, current, parent = root) {
   return links;
 }
 
-function viewerHome({company:org, member, previewRows, submissions, accountType}) {
+function accountControls(me, exit) {
+  const group = el("div", null, "workspace-account");
+  const identity = me?.email || me?.name;
+  if (identity) group.append(el("span", identity));
+  group.append(exit);
+  return group;
+}
+
+function viewerHome({company:org, member, previewRows, submissions, accountType, identity}) {
   const header = document.querySelector(".workspace-header");
   const nav = el("nav", null, "workspace-nav sage-nav");
   nav.setAttribute("aria-label", "Nook");
@@ -731,7 +751,7 @@ function viewerHome({company:org, member, previewRows, submissions, accountType}
   const tabs = [
     {key:"what-is-nook",label:"What is Nook", nav, show:p=>overview(p,()=>{links.get("site-owners").click(); showAssessment();})},
     {key:"site-owners",label:"Site Owners", nav, show:p=>owners(p,showAssessment)},
-    {key:"want-compute",label:"Want compute?",nav,show:compute},
+    {key:"want-compute",label:"One Compute",nav,show:compute},
   ];
   if (org) {
     const group = el("span",null,"sage-group");
@@ -747,13 +767,13 @@ function viewerHome({company:org, member, previewRows, submissions, accountType}
   const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : accountType==="Site" ? "site-owners" : accountType==="Customer" ? "want-compute" : org ? "sites" : "what-is-nook");
   links = navigate(tabs,initial,tab=>{if(member && !preview) api("view",{page:tab.label}).catch(()=>{});});
   if (org) nav.append(nav.querySelector(".sage-group"));
-  if (initial==="site-owners" && (key==="assess-your-site" || (!key && accountType==="Site" && member))) showAssessment();
+  if (initial==="site-owners" && key==="assess-your-site") showAssessment();
   if (preview && !member) header.append(el("span","Log in","workspace-logout"));
   if (!preview) {
     const action = member ? logout() : el("a","Log in");
     if (!member) action.href="/login";
     action.className="workspace-logout";
-    header.append(action);
+    header.append(member ? accountControls(identity, action) : action);
   }
 }
 
@@ -782,7 +802,7 @@ async function viewAs(panel) {
   if (select.options.length) panel.append(label,button("Open person preview",()=>location.assign("/portal?preview=&person="+encodeURIComponent(select.value))));
 }
 
-function founderHome() {
+function founderHome(me) {
   const header=document.querySelector(".workspace-header");
   const menu = el("select", null, "founder-menu");
   menu.setAttribute("aria-label", "Internal management section");
@@ -799,7 +819,7 @@ function founderHome() {
   }
   const exit = logout("/login");
   exit.className = "workspace-logout";
-  header.append(menu, exit);
+  header.append(menu, accountControls(me, exit));
   async function render() {
     const key = location.hash.slice(1);
     menu.value = sections.has(key) ? key : "accounts";
