@@ -143,15 +143,23 @@ function calculate(){
   title.className='cluster-heading';
   const label=elem('label','Cluster type'),picker=elem('select','');
   label.className='line';
-  for(const model of ['GB200','GB300','HGX B200','HGX H200','HGX H100','AMD MI300X','AMD MI325X'])picker.add(new Option(model,model));
+  for(const model of ['GB200 NVL72','GB200 NVL36','GB300 NVL72','HGX B200','HGX H200','HGX H100','AMD MI300X','AMD MI325X'])picker.add(new Option(model,model));
   picker.onchange=()=>{
-    if(picker.value==='GB200')return;
-    picker.value='GB200';
+    if(picker.value==='GB200 NVL72')return;
+    $('rackAlternative').hidden=picker.value!=='GB200 NVL36';
+    picker.value='GB200 NVL72';
     $('rackNotice').showModal();
   };
   label.append(picker);slot.append(title,label);
-  factor('Energy per NVL rack',rackKW+' kW');
+  factor('Modeled power per rack',rackKW+' kW');
   factor('Number of racks',r.systems.toLocaleString());
+  factor('Total GPUs',r.gpus.toLocaleString());
+  const specs=elem('details',''),specTitle=elem('summary','NVL72 rack specifications');
+  const specBody=elem('p','72 Blackwell GPUs · 36 Grace CPUs · 13.4 TB HBM3e GPU memory. The single-rack design uses 18 compute trays and 9 NVLink switch trays.');
+  const source=elem('a','NVIDIA specifications ↗');
+  source.href='https://www.nvidia.com/en-us/data-center/gb200-nvl72/';
+  source.target='_blank';source.rel='noopener noreferrer';
+  specs.append(specTitle,specBody,source);slot.append(specs);
   panel('revenue',million(r.revenue)+' / year',[['Rental rate per GPU-hour',rentalRate.toLocaleString('en-US',{style:'currency',currency:'USD'})],['Annual billed GPU-hours',Math.round(r.billedGPUHours).toLocaleString()]]);
   panel('cost',million(r.cashCost)+' / year',[
     ['Total electricity cost',dollars(r.electricity),[
@@ -175,7 +183,7 @@ function calculate(){
       ['Battery system',dollars(s.batteryCapex)]
     ]],
     ['GPU rack investment',dollars(r.hardwareCost),[
-      ['Estimated purchase price per GB200 rack',dollars(rackPrice)],
+      ['Estimated purchase price per GB200 NVL72 rack',dollars(rackPrice)],
       ['Number of racks',r.systems.toLocaleString()]
     ]],
     ['Total CapEx',dollars(r.investment)],
