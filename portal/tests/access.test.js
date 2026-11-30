@@ -284,7 +284,7 @@ test("pilot accounts mirror published studies and keep distinct settings and mem
   const db=convexTest(schema,{...import.meta.glob("../convex/*.js"),"../convex/_generated/server.js":()=>import("convex/server")});
   const call=(name,args)=>db.mutation(makeFunctionReference("store:"+name),args);
   const op=(digest,op,input={})=>call("portal",{digest,internal:digest==="staff",op,input});
-  const sky="Sky Harbour", copy="Sky Harbour Copy";
+  const sky="Sky Harbour", copy="Sky Harbour sample";
   const {tal,dubey,report}=await db.run(async({db})=>{
     const add=(name,extra={})=>db.insert("people",{name,role:"viewer",status:"approved",epoch:1,logins:0,company:sky,...extra});
     const tal=await add("Tal"), dubey=await add("Harsh Dubey");
@@ -314,4 +314,27 @@ test("pilot accounts mirror published studies and keep distinct settings and mem
   expect((await op("pilot","me")).accountType).toBe("Customer");
   await op("staff","saveUser",{personId:dubey,expectedStatus:"approved",company:sky,status:"approved"});
   expect((await op("staff","dashboard")).people.find(p=>p._id===dubey).company).toBe(sky);
+});
+
+test("renaming the live mirror preserves its profile, memberships and existing preview links", async()=>{
+  const db=convexTest(schema,{...import.meta.glob("../convex/*.js"),"../convex/_generated/server.js":()=>import("convex/server")});
+  const legacy="Sky Harbour Copy", sample="Sky Harbour sample";
+  const profile=await db.run(async({db})=>{
+    const id=await db.insert("companyProfiles",{name:legacy,accountType:"Site",status:"Active",membershipsInitialized:true});
+    for(const name of ["A","B"]) await db.insert("people",{name,company:legacy,role:"viewer",status:"approved",epoch:1,logins:0});
+    await db.insert("reports",{company:"Sky Harbour",site:"New publication",version:"v1",summary:"",rows:[],shared:true});
+    return id;
+  });
+  const call=(name,args)=>db.mutation(makeFunctionReference("store:"+name),args);
+  await call("founderLogin",{email:"hvsanghi@gmail.com",subject:"staff",name:"Founder",fresh:"staff"});
+  const op=(op,input={})=>call("portal",{digest:"staff",op,internal:true,input});
+  for(const name of [legacy,sample]){
+    const preview=await op("preview",{company:name});
+    expect(preview.company).toBe(sample);
+    expect(preview.reports.map(r=>r.site)).toEqual(["New publication"]);
+  }
+  const data=await op("dashboard");
+  expect(data.companyProfiles.find(p=>p._id===profile)).toMatchObject({name:sample,status:"Active"});
+  expect(data.people.filter(p=>p.company===sample)).toHaveLength(2);
+  expect(data.companyProfiles.some(p=>p.name===legacy)).toBe(false);
 });

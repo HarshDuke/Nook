@@ -91,7 +91,7 @@ async function serveStudy(request, env, path) {
    return r.ok ? r.json() : null;
  }
  const me = await portal('me');
- if (!me?.linked || me.status !== 'approved' || (!me.admin && !['Sky Harbour','Sky Harbour Copy'].includes(me.company))) return json({error:'Report unavailable'},403);
+ if (!me?.linked || me.status !== 'approved' || (!me.admin && !['Sky Harbour','Sky Harbour sample'].includes(me.company))) return json({error:'Report unavailable'},403);
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
  if(change || review){

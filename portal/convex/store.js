@@ -1,6 +1,6 @@
 import { internalMutationGeneric as mutation } from "convex/server";
 import { v } from "convex/values";
-import { founderEmails, canManage, canReadReport, emailKey, validSession, original, mirror, studySource } from "./policy";
+import { founderEmails, canManage, canReadReport, emailKey, validSession, original, mirror, previousMirrorName, accountName, studySource } from "./policy";
 const DAY = 86400000;
 function clean(v, n = 500) {
   if (typeof v !== "string" || v.length > n) throw Error("Invalid field");
@@ -17,7 +17,17 @@ const accountTypes = ["General","Customer","Site"];
 const accountStatuses = ["Prospect","Active","On hold","Archived"];
 // Existing code-only pilot logins were created by staff. Google display names are untrusted.
 async function initializeAccounts(db) {
-  const copy = await by(db,"companyProfiles","name",mirror);
+  let copy = await by(db,"companyProfiles","name",mirror);
+  if (!copy) {
+    const legacy = await by(db,"companyProfiles","name",previousMirrorName);
+    if (legacy) {
+      await db.patch(legacy._id,{name:mirror});
+      for (const person of await db.query("people").filter(q=>q.eq(q.field("company"),previousMirrorName)).collect()) {
+        await db.patch(person._id,{company:mirror});
+      }
+      copy = legacy;
+    }
+  }
   if (copy?.membershipsInitialized) return;
   const sky = await by(db,"companyProfiles","name",original);
   if (!sky) await db.insert("companyProfiles",{name:original,accountType:"Site",status:"Active"});
@@ -273,14 +283,14 @@ export const portal = mutation({
       const viewer = i.person ? await db.get(db.normalizeId("people", clean(i.person))) : null;
       if (i.person && (!viewer || viewer.role !== "viewer")) throw Error("Unknown viewer");
       const member = viewer ? viewer.status === "approved" : !i.public;
-      const company = member ? (viewer ? viewer.company : clean(i.company || "", 200)) || "" : "";
+      const company = member ? (viewer ? viewer.company : accountName(clean(i.company || "", 200))) || "" : "";
       const submissions = member && viewer ? await db.query("submissions").withIndex("person", q=>q.eq("person",viewer._id)).order("desc").take(100) : [];
       const reports = company ? await db.query("reports").withIndex("company", q => q.eq("company", studySource(company))).collect() : [];
       await log(db, p._id, "Previewed workspace", company || "General access");
       return {member, company, accountType: member ? (await configuredType(db, viewer || {company}) || null) : null, name:viewer?.name || "", status:viewer?.status || "", submissions, reports:reports.filter(r => canReadReport({role:"viewer", status:"approved", company}, {verified:true}, r))};
     }
     if (a.op === "saveAccount") {
-      const name = clean(i.name,100);
+      const name = accountName(clean(i.name,100));
       if (!name || !accountTypes.includes(i.accountType) || !accountStatuses.includes(i.status)) throw Error("Invalid account");
       const profile = await by(db,"companyProfiles","name",name);
       if (i.create && (profile || (await db.query("companyProfiles").collect()).some(p=>p.name.toLowerCase()===name.toLowerCase()))) throw Error("Account already exists");
@@ -388,7 +398,7 @@ export const portal = mutation({
       return true;
     }
     if (target?.role === "admin") throw Error("Administrator protected");
-    const company = clean(i.company || "", 100) || undefined;
+    const company = accountName(clean(i.company || "", 100)) || undefined;
     if (i.expectedStatus && target?.status !== i.expectedStatus) throw Error("Status changed. Refresh and try again.");
     if (a.op === "saveUser") {
       if (!target || ((!company || i.accountType !== undefined) && !accountTypes.includes(i.accountType))) throw Error("Invalid profile");

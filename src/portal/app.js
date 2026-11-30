@@ -326,7 +326,7 @@ async function company(p, name, page, previewRows) {
   }
 }
 function studySource(name) {
-  return name === "Sky Harbour Copy" ? "Sky Harbour" : name;
+  return name === "Sky Harbour sample" ? "Sky Harbour" : name;
 }
 function accountDirectory(data) {
   const profiles = new Map((data.companyProfiles || []).map(profile => [profile.name,profile]));

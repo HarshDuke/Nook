@@ -18,8 +18,10 @@ export const validSession = (session, person, now) =>
     !["revoked", "declined"].includes(person.status),
   );
 export const original = "Sky Harbour";
-export const mirror = "Sky Harbour Copy";
-export const studySource = company => company === mirror ? original : company;
+export const mirror = "Sky Harbour sample";
+export const previousMirrorName = "Sky Harbour Copy";
+export const accountName = company => company === previousMirrorName ? mirror : company;
+export const studySource = company => accountName(company) === mirror ? original : company;
 export const canReadReport = (person, session, report) =>
   Boolean(
     person.status === "approved" &&

@@ -10,7 +10,7 @@ const env = {PORTAL_ORIGIN:app};
 const sample = {
   people:[{_id:'viewer',role:'viewer',status:'approved',name:'Sample owner',company:'Sky Harbour',logins:0}],
   reports:[{_id:'report',company:'Sky Harbour',shared:true,site:'Sugar Land',rows:[]}],
-  companyProfiles:['Sky Harbour','Sky Harbour Copy'].map(name=>({name,accountType:'Site',status:'Active'})),
+  companyProfiles:['Sky Harbour','Sky Harbour sample'].map(name=>({name,accountType:'Site',status:'Active'})),
   activity:[],aliases:[],submissions:[]
 };
 try {
@@ -51,11 +51,11 @@ try {
     await page.getByRole('button',{name:'Sample owner',exact:true}).click();
     await page.getByRole('dialog').getByLabel('Type',{exact:true}).waitFor();
     const account=page.getByRole('dialog').getByLabel('Account',{exact:true});
-    await account.selectOption('Sky Harbour Copy');
+    await account.selectOption('Sky Harbour sample');
     await page.getByRole('button',{name:'Save changes',exact:true}).click();
-    await page.getByRole('cell',{name:'Sky Harbour Copy',exact:true}).waitFor();
+    await page.getByRole('cell',{name:'Sky Harbour sample',exact:true}).waitFor();
     await menu.selectOption('accounts');
-    await page.getByRole('button',{name:'Sky Harbour Copy',exact:true}).click();
+    await page.getByRole('button',{name:'Sky Harbour sample',exact:true}).click();
     await page.getByLabel('Account status',{exact:true}).first().selectOption('On hold');
     await page.getByRole('button',{name:'Save account',exact:true}).click();
     await page.getByText('Account saved.',{exact:true}).waitFor();
