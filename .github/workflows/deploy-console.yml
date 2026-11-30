@@ -40,7 +40,10 @@ jobs:
       - name: Confirm domain before retiring shared login
         run: |
           for host in app.nookinfra.com internal.nookinfra.com; do
-            curl -fsS --retry 5 --retry-all-errors "https://$host/portal.js?release=$GITHUB_SHA" -o "$RUNNER_TEMP/portal.js"
+            for attempt in {1..12}; do
+              if curl -fsS --max-time 12 "https://$host/portal.js?release=$GITHUB_SHA&check=$attempt" -o "$RUNNER_TEMP/portal.js" && cmp -s "$RUNNER_TEMP/portal.js" src/portal/app.js; then break; fi
+              sleep 5
+            done
             cmp "$RUNNER_TEMP/portal.js" src/portal/app.js
           done
           curl -fsS https://nookinfra.com/ -o "$RUNNER_TEMP/home"

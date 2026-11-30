@@ -448,7 +448,7 @@ async function admin(p, query = "") {
     directory.replaceChildren();
     const grid = el("table");
     const head=grid.createTHead().insertRow();
-    for(const title of ["Name","Company","Type","Status"]) head.append(el("th",title));
+    for(const title of ["Name","Company","Type","Status"]) { const th=el("th",title); th.scope="col"; th.setAttribute("role","columnheader"); th.setAttribute("aria-label",title); head.append(th); }
     const body=grid.createTBody();
     const words=search.value.trim().toLowerCase().split(/\s+/);
     const matches=searchable.filter(x=>words.every(w=>x.terms.includes(w))).sort((a,b)=>Number(b.person.status==="pending")-Number(a.person.status==="pending"));

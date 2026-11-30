@@ -42,7 +42,6 @@ try {
     }
     await menu.selectOption('users');
     await page.getByRole('heading',{name:'Users',exact:true}).waitFor();
-    if (!await page.getByRole('columnheader',{name:'Name',exact:true}).count()) console.log(await page.locator('#workspace').innerText());
     for(const name of ['Name','Company','Type','Status']) await page.getByRole('columnheader',{name,exact:true}).waitFor();
     await page.getByRole('button',{name:'Sample owner',exact:true}).click();
     await page.getByRole('dialog').getByLabel('Type',{exact:true}).waitFor();
