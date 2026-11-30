@@ -129,14 +129,14 @@ try {
     await page.getByRole('button',{name:'Your site',exact:true}).click();
     assert.ok(await page.locator('#assessment-heading').evaluate(field=>field===document.activeElement));
     await page.locator('#assessment-site').fill('Harbor Cold Storage');
-    const type=page.getByLabel('Site type',{exact:true}), other=page.locator('#assessment-type-other');
-    await type.selectOption('Other');
+    const siteType=page.getByLabel('Site type',{exact:true}), other=page.locator('#assessment-type-other');
+    await siteType.selectOption('Other');
     assert.ok(await other.isVisible());
     assert.ok(await other.evaluate(input=>!input.checkValidity()));
     await other.fill('Bus depot');
-    await type.selectOption('Warehouse');
+    await siteType.selectOption('Warehouse');
     assert.ok(await other.isDisabled());
-    await type.selectOption('Other');
+    await siteType.selectOption('Other');
     await page.getByRole('button',{name:/Utility & capacity/}).click();
     assert.equal(await page.getByLabel('Power unit').inputValue(),'MW');
     await page.getByRole('button',{name:/Site & location/}).click();
