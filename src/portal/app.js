@@ -306,6 +306,7 @@ async function accounts(panel, selected = "") {
     const type = selection(["General","Customer","Site"],accountType);
     const stage = selection(["Prospect","Active","On hold","Archived"],status);
     for (const [title,input] of [["Account type",type],["Account status",stage]]) {
+      input.setAttribute("aria-label",title);
       const label = el("label",title); label.append(input); settings.append(label);
     }
     settings.append(button("Save account",async()=>{
