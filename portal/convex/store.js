@@ -13,6 +13,9 @@ const by = (db, table, field, value) =>
     .unique();
 const log = (db, person, event, detail = "") =>
   db.insert("activity", { person, event, detail });
+async function configuredType(db, person) {
+  return person.company ? (await by(db,"companyProfiles","name",person.company))?.accountType : person.accountType;
+}
 async function issue(db, p, digest, verified, founderEmail) {
   await db.insert("sessions", {
     person: p._id,
@@ -161,6 +164,7 @@ export const portal = mutation({
         status: p.status,
         linked: s.verified,
         company: s.verified ? p.company : null,
+        accountType: s.verified ? (await configuredType(db,p) || null) : null,
         admin: canManage(p, s),
       };
     }
@@ -229,7 +233,7 @@ export const portal = mutation({
       const submissions = member && viewer ? await db.query("submissions").withIndex("person", q=>q.eq("person",viewer._id)).order("desc").take(100) : [];
       const reports = company ? await db.query("reports").withIndex("company", q => q.eq("company", company)).collect() : [];
       await log(db, p._id, "Previewed workspace", company || "General access");
-      return {member, company, name:viewer?.name || "", status:viewer?.status || "", submissions, reports:reports.filter(r => canReadReport({role:"viewer", status:"approved", company}, {verified:true}, r))};
+      return {member, company, accountType: member ? (await configuredType(db, viewer || {company}) || null) : null, name:viewer?.name || "", status:viewer?.status || "", submissions, reports:reports.filter(r => canReadReport({role:"viewer", status:"approved", company}, {verified:true}, r))};
     }
     if (a.op === "activityPage") {
       return db.query("activity").order("desc").paginate({cursor: i.cursor || null, numItems: 100});
@@ -262,6 +266,7 @@ export const portal = mutation({
     }
     if (a.op === "dashboard")
       return {
+        companyProfiles: await db.query("companyProfiles").collect(),
         people: await db.query("people").order("desc").collect(),
         aliases: await db.query("aliases").collect(),
         activity: await db.query("activity").order("desc").take(150),
@@ -327,6 +332,27 @@ export const portal = mutation({
     }
     if (target?.role === "admin") throw Error("Administrator protected");
     const company = clean(i.company || "", 100) || undefined;
+    if (i.expectedStatus && target?.status !== i.expectedStatus) throw Error("Status changed. Refresh and try again.");
+    if (a.op === "saveUser") {
+      if (!target || !["General","Site","Customer"].includes(i.accountType)) throw Error("Invalid profile");
+      const status = i.status;
+      if (status !== target.status && !(status === "approved" ||
+          (target.status === "pending" && status === "declined") ||
+          (target.status === "approved" && status === "revoked"))) throw Error("Invalid status change");
+      if (company) {
+        const profile = await by(db, "companyProfiles", "name", company);
+        if (!profile) await db.insert("companyProfiles",{name:company,accountType:i.accountType});
+        else if (profile.accountType !== i.accountType) await db.patch(profile._id,{accountType:i.accountType});
+      }
+      const accessChanged = company !== target.company || status !== target.status;
+      await db.patch(target._id,{company,status,accountType:company ? undefined : i.accountType,epoch:target.epoch + Number(accessChanged)});
+      if (status !== "approved") {
+        const code = await by(db,"loginCodes","person",target._id);
+        if (code) await db.delete(code._id);
+      }
+      await log(db,p._id,"Updated user", [target.name || target.email,company,i.accountType,status].filter(Boolean).join(" · "));
+      return true;
+    }
     if (!["invite", "approve", "decline", "revoke"].includes(a.op))
       throw Error("Unknown action");
     if (a.op !== "invite" && !target) throw Error("Unknown person");
@@ -360,3 +386,4 @@ export const portal = mutation({
     return true;
   },
 });
+

@@ -270,9 +270,6 @@ async function company(p, name, page, previewRows) {
 async function customers(panel) {
   const data = await api("dashboard");
   panel.append(el("h1", "Customer Review"), el("p", "Review each customer’s access and shared studies."));
-  const demoLink = el("a","Open account demo →","preview-action");
-  demoLink.href="#account-demo";
-  panel.append(demoLink);
   const viewers = data.people.filter(person => person.role === "viewer");
   const companies = [...new Set([...viewers, ...data.reports].map(row => row.company).filter(Boolean))].sort();
   const grid = el("div", null, "review-grid");
@@ -318,7 +315,7 @@ async function customers(panel) {
 }
 async function admin(p, query = "") {
   const d = await api("dashboard");
-  p.replaceChildren(el("h1", "Manage Users"));
+  p.replaceChildren(el("h1", "Users"));
   const search = el("input");
   search.type = "search";
   search.value = query;
@@ -326,24 +323,16 @@ async function admin(p, query = "") {
   search.setAttribute("aria-label", "Search users");
   search.className = "user-search";
   const refresh = () => admin(p, search.value);
-  const companies = [
-    "General access",
-    ...new Set(d.reports.map((r) => r.company)),
-  ];
-  const pending = el("section");
-  const directory = el("section");
+  const profiles = new Map((d.companyProfiles || []).map(c=>[c.name,c.accountType]));
+  const companies = [...new Set([...profiles.keys(), ...d.people.map(x=>x.company), ...d.reports.map(x=>x.company)].filter(Boolean))].sort();
+  const defaultType = company => profiles.get(company) || (company==="Sky Harbour" ? "Site" : "General");
+  const typeOf = person => person.company ? defaultType(person.company) : person.accountType || "General";
+  const directory = el("div",null,"users-directory");
   const invite = el("details");
   invite.append(el("summary","Invite or create a user"));
-  pending.append(el("h2","Pending requests"));
-
-  directory.append(el("h2","All users"));
-  const pendingList = el("div", null, "user-list");
-  const userList = el("div", null, "user-list");
-  pending.append(pendingList);
-  directory.append(userList);
   const tools = el("div", null, "user-tools");
   tools.append(invite);
-  p.append(search, pending, directory, tools);
+  p.append(search, directory, tools);
   form(
     invite,
     [
@@ -381,7 +370,7 @@ async function admin(p, query = "") {
     const facts = el("dl", null, "user-facts");
     for (const [key,value] of [
       ["Primary login",person.email || "Personal code"],["Role",person.role === "admin" ? "Administrator" : "User"],
-      ["Status",person.status],["Company",person.company || "General"],["Sign-ins",person.logins],
+      ["Status",person.status],["Company",person.company || "—"],["Type",typeOf(person)],["Sign-ins",person.logins],
       ["Last login",date(person.lastLogin)],["Last active",date(person.lastActive)]
     ]) facts.append(el("dt",key),el("dd",value));
     row.append(heading,facts);
@@ -426,61 +415,63 @@ async function admin(p, query = "") {
     }
     if (person.description) row.append(el("p", person.description));
     if (person.role !== "admin") {
-      const select = el("select");
-      select.setAttribute("aria-label", "Company access for " + person.email);
-      for (const c of new Set([
-        ...companies,
-        ...(person.company ? [person.company] : []),
-      ])) {
-        const o = el("option", c);
-        o.value = c === "General access" ? "" : c;
-        select.append(o);
+      const company = el("input");
+      const options = el("datalist");
+      options.id = "user-company-options";
+      company.setAttribute("list",options.id);
+      company.maxLength=100;
+      company.value=person.company || "";
+      for (const value of companies) options.append(new Option(value,value));
+      const type = el("select");
+      for (const value of ["General","Customer","Site"]) type.append(new Option(value,value));
+      type.value=typeOf(person);
+      const canonical = () => companies.find(c=>c.toLowerCase()===company.value.trim().toLowerCase()) || company.value.trim();
+      company.onchange=()=>{type.value=canonical()?defaultType(canonical()):person.accountType || "General";};
+      const status = el("select");
+      const statuses = new Set([person.status,"approved",...(person.status==="pending"?["declined"]:person.status==="approved"?["revoked"]:[])]);
+      for (const value of statuses) status.append(new Option(value[0].toUpperCase()+value.slice(1),value));
+      for (const [title,control] of [["Company",company],["Type",type],["Status",status]]) {
+        const field=el("label",title); field.append(control); row.append(field);
       }
-      select.value = person.company || "";
-      const accessLabel = el("label","Company access");
-      accessLabel.append(select);
-      row.append(accessLabel);
-      for (const [op, label] of [
-        ["approve", person.status === "approved" ? "Save access" : "Approve"],
-        [
-          person.status === "pending" ? "decline" : "revoke",
-          person.status === "pending" ? "Decline" : "Revoke",
-        ],
-      ])
-        row.append(
-          button(label, async () => {
-            await api(op, { personId: person._id, company: select.value });
-            await refresh();
-          }),
-        );
+      row.append(options,el("small","Company type applies to everyone assigned to that company."),button("Save changes",async()=>{
+        await api("saveUser",{personId:person._id,expectedStatus:person.status,company:canonical(),accountType:type.value,status:status.value});
+        dialog.close(); await refresh();
+      }));
     }
   }
   const searchable = d.people.map(person => ({
     person,
-    terms: [person.name,person.email,person.company || "General",person.status,
+    terms: [person.name,person.email,person.company || "",typeOf(person),person.status,
       ...d.aliases.filter(a=>a.person === person._id).map(a=>a.email)].filter(Boolean).join(" ").toLowerCase()
   })).sort((a,b) => (a.person.name || a.person.email || "").localeCompare(b.person.name || b.person.email || ""));
   function listUsers() {
-    pendingList.replaceChildren();
-    userList.replaceChildren();
-    const words = search.value.trim().toLowerCase().split(/\s+/);
-    const matches = searchable.filter(entry => words.every(word => entry.terms.includes(word)));
-    let number = 0;
-    for (const isPending of [true,false]) {
-      const list = isPending ? pendingList : userList;
-      for (const {person} of matches.filter(({person})=>(person.status === "pending") === isPending)) {
-        const item = el("button",null,"user-line");
-        item.type = "button";
-        item.setAttribute("aria-haspopup","dialog");
-        item.onclick = () => openUser(person);
-        item.append(el("span",++number,"user-number"),el("strong",person.name || person.email),
-          el("span",person.company || "General","user-company"),el("span",person.status,"user-status"),
-          el("span",person.logins + " sign-ins","user-logins"),el("span","›","user-chevron"));
-        list.append(item);
+    directory.replaceChildren();
+    const grid = el("table");
+    const head=grid.createTHead().insertRow();
+    for(const title of ["Name","Company","Type","Status"]) head.append(el("th",title));
+    const body=grid.createTBody();
+    const words=search.value.trim().toLowerCase().split(/\s+/);
+    const matches=searchable.filter(x=>words.every(w=>x.terms.includes(w))).sort((a,b)=>Number(b.person.status==="pending")-Number(a.person.status==="pending"));
+    for (const {person} of matches) {
+      const tr=body.insertRow();
+      const name=button(person.name || person.email,()=>openUser(person));
+      name.setAttribute("aria-haspopup","dialog");
+      tr.insertCell().append(name);
+      tr.insertCell().textContent=person.company || "—";
+      tr.insertCell().textContent=typeOf(person);
+      const cell=tr.insertCell();
+      cell.append(el("span",person.status,"user-status"));
+      if(person.status==="pending" && person.role==="viewer") {
+        for(const [op,label] of [["approve","Approve"],["decline","Decline"]]) cell.append(button(label,async()=>{
+          await api(op,{personId:person._id,company:person.company || "",expectedStatus:"pending"});
+          await refresh();
+        }));
       }
+      tr.onclick=e=>{if(!e.target.closest("button")) openUser(person);};
     }
-    pending.hidden = !pendingList.childElementCount;
-    if (!userList.childElementCount) userList.append(el("p",matches.length ? "No other users." : "No matching users."));
+    directory.append(grid);
+    if (!matches.length) directory.append(el("p","No matching users."));
+
   }
   search.oninput = listUsers;
   listUsers();
@@ -572,7 +563,7 @@ async function boot() {
     document.querySelector(".workspace-header").before(note);
   }
   const member = me?.linked && me.status === "approved";
-  viewerHome({company:member ? me.company : "", member});
+  viewerHome({company:member ? me.company : "", member, accountType:member ? me.accountType : null});
 }
 
 function navigate(tabs, initial, current, parent = root) {
@@ -606,7 +597,7 @@ function navigate(tabs, initial, current, parent = root) {
   return links;
 }
 
-function viewerHome({company:org, member, previewRows, submissions}) {
+function viewerHome({company:org, member, previewRows, submissions, accountType}) {
   const header = document.querySelector(".workspace-header");
   const nav = el("nav", null, "workspace-nav sage-nav");
   nav.setAttribute("aria-label", "Nook");
@@ -642,10 +633,10 @@ function viewerHome({company:org, member, previewRows, submissions}) {
   const key = location.hash.slice(1);
   const legacy = {"for-site-owners":"site-owners","assess-your-site":"site-owners","need-compute":"want-compute"};
   const orgHash = org && org.toLowerCase().replace(/[^a-z0-9]+/g,"-");
-  const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : org ? "sites" : "what-is-nook");
+  const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : accountType==="Site" ? "site-owners" : accountType==="Customer" ? "want-compute" : org ? "sites" : "what-is-nook");
   links = navigate(tabs,initial,tab=>{if(member && !preview) api("view",{page:tab.label}).catch(()=>{});});
   if (org) nav.append(nav.querySelector(".sage-group"));
-  if (initial==="site-owners" && key==="assess-your-site") showAssessment();
+  if (initial==="site-owners" && (key==="assess-your-site" || (!key && accountType==="Site" && member))) showAssessment();
   if (preview && !member) header.append(el("span","Log in","workspace-logout"));
   if (!preview) {
     const action = member ? logout() : el("a","Log in");
@@ -672,55 +663,11 @@ async function viewAs(panel) {
   const label=el("label","Preview a person");
   label.append(select);
   for (const person of data.people.filter(p=>p.role==="viewer")) {
-    const option=el("option",[person.name || person.email,person.company || "General",person.status].join(" · "));
+    const option=el("option",[person.name || person.email,person.company || "",typeOf(person),person.status].join(" · "));
     option.value=person._id;
     select.append(option);
   }
   if (select.options.length) panel.append(label,button("Open person preview",()=>location.assign("/portal?preview=&person="+encodeURIComponent(select.value))));
-}
-
-function accountDemo(panel) {
-  const shadow = panel.attachShadow({mode:"open"});
-  shadow.innerHTML = "<style>\n*{box-sizing:border-box}:host{display:block;margin:0;color:#183d31;background:#f8f8f2;font:15px/1.5 system-ui,sans-serif}header,main,.toolbar{padding-inline:clamp(16px,5vw,78px)}header,.toolbar,.line,.tabs,.actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header{min-height:72px;background:#fffef8;border-bottom:1px solid #d8dfd3}.logo{font:bold 43px Georgia;letter-spacing:-3px}.logo i{color:#799a52;font:16px Arial}.toolbar{background:#e9eddf;padding-block:9px;font-size:13px}.toolbar strong{margin-right:auto}.toolbar button{padding:4px 10px;font-size:13px}main{max-width:1280px;margin:36px auto}h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}h1{font-size:clamp(34px,4vw,54px);line-height:1.15}h2{font-size:26px}p{color:#52675c}.sub{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}.split{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,2.4fr);gap:32px}.pane{min-width:0}.sidebar{border-right:1px solid #d6dfd1;padding-right:20px}.sidebar button{width:100%;text-align:left;margin:4px 0}.sidebar .chosen,.sage{background:#e1e9d7}.card{background:#fffef9;border:1px solid #d9e0d2;border-radius:10px;padding:22px;margin-top:16px}.line{justify-content:space-between}.actions{margin-top:16px}button,select,input,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button{border:1px solid #bdc9b8;border-radius:6px;padding:8px 14px;background:#fffef8}button:hover{border-color:#708b66}.primary{background:#224c39;color:white;border-color:#224c39}.plain{background:transparent;border-color:transparent}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{display:grid;font-size:13px;font-weight:600;gap:5px;margin:12px 0}input,select,textarea{width:100%;background:white;border:1px solid #bdcaba;border-radius:5px;padding:9px}textarea{min-height:85px}.tabs{gap:18px}.tabs button{padding:6px 0;border-radius:0}.tabs .chosen{border-bottom:2px solid #719656}.tag{border-radius:5px;background:#edf0e6;padding:3px 8px;font-size:12px}.account{min-width:150px}.muted{color:#5b7263}.msg{margin-left:auto}dialog{width:min(460px,92vw);border:1px solid #b9c7b4;border-radius:10px;color:inherit;padding:24px}dialog::backdrop{background:#17382d55}@media(max-width:720px){.split{grid-template-columns:1fr;gap:15px}.sidebar{border:0;display:flex;gap:5px;overflow:auto;padding:0}.sidebar button{width:auto;flex:none}.fields{grid-template-columns:1fr}.card{padding:15px}}\nmain{margin:20px 0;padding-inline:0}.toolbar{padding:8px 12px;border-radius:6px}.demo-item{display:flex;width:100%;align-items:center;justify-content:space-between;margin:10px 0;padding:18px 20px;text-align:left}.demo-item span{color:#59725f;font-size:13px}</style><div id=\"demo-surface\"><div class=\"toolbar\"><strong>Account demo · Sample data</strong><button id=\"reset\">Reset demo</button></div><main id=\"main\"></main><dialog id=\"dialog\"></dialog></div>";
-  const surface = shadow.getElementById("demo-surface");
-
-const $=id=>shadow.getElementById(id),types=['Viewer','Site owner','Customer'];
-const fresh=()=>[{name:'Orchard Air',type:'Viewer',sites:[],studies:[]},{name:'Sky Harbour',type:'Site owner',sites:[{site:'Sugar Land',location:'Sugar Land, TX',utility:'Example utility',capacity:'To confirm',fiber:'',zoning:'',note:''}],studies:[{site:0,title:'Sugar Land · Initial assessment',summary:'Confirm available power and fiber before detailed sizing.',shared:true}]}];
-let db=fresh(),idx=0,side='directory',tab='Home',editing=null;
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const btn=(name,action,cls='',val='')=>'<button type="button" class="'+cls+'" data-act="'+action+'" data-val="'+esc(val)+'">'+esc(name)+'</button>';
-const input=(name,label,value='',required=false)=>'<label>'+label+'<input name="'+name+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';
-function modal(title,body){$('dialog').innerHTML='<h2>'+title+'</h2>'+body;$('dialog').showModal()}
-function form(kind,content,save){return '<form data-kind="'+kind+'">'+content+'<div class="actions"><button class="primary">'+save+'</button>'+btn('Cancel','cancel')+'</div></form>'}
-function listStudies(a,owner){const rows=a.studies.map((s,i)=>({s,i})).filter(({s})=>owner||s.shared);return rows.length?rows.map(({s,i})=>'<article class="card"><div class="line"><h2>'+esc(s.title)+'</h2><span class="tag">'+(s.shared?'Shared':'Draft')+'</span></div><p>'+esc(s.summary)+'</p>'+(owner?btn(s.shared?'Withdraw study':'Share study','share',s.shared?'':'primary',i):'')+'</article>').join(''):'<p>No studies shared yet.</p>'}
-function siteForm(){const fields=input('site','Site name','',true)+input('location','Address or city','',true)+input('utility','Electric utility')+input('capacity','Connection capacity (include units)')+input('fiber','Fiber provider')+input('zoning','Current zoning');return '<form class="card" data-kind="site"><h2>Tell us about your site</h2><p>Start with the name and location. Add power and network details if you have them.</p><div class="fields">'+fields+'</div><label>Notes or reference to information collected elsewhere<textarea name="note"></textarea></label><button class="primary">Submit site</button></form>'}
-function draw(){const a=db[idx],owner=side==='founder';if(side==='directory'){
- $('main').innerHTML='<div class="line"><h1>Accounts</h1>'+btn('+ New account','add')+'</div>'+db.map((x,i)=>'<button type="button" class="demo-item" data-act="pick" data-val="'+i+'"><strong>'+esc(x.name)+'</strong><span>'+esc(x.type)+' &nbsp; →</span></button>').join('');
- return;
-}
-if(owner){
- const rows=a.sites.map((s,i)=>'<div class="card"><div class="line"><strong>'+esc(s.site)+'</strong>'+btn('Draft study','draft','',i)+'</div><p>'+[s.location,s.utility,s.capacity,s.fiber,s.zoning,s.note].filter(Boolean).map(esc).join(' · ')+'</p></div>').join('');
- $('main').innerHTML=btn('← All accounts','directory','plain')+'<div class="split"><aside class="sidebar"><h2>Accounts</h2>'+db.map((x,i)=>btn(x.name,'pick',idx===i?'chosen':'plain',i)).join('')+btn('+ New account','add')+'</aside><div class="pane"><span class="sub">Founder view</span><div class="line"><h1>'+esc(a.name)+'</h1>'+btn('Preview portal →','preview','primary')+'</div><div class="card"><label class="account">Account type<select id="type">'+types.map(t=>'<option '+(t===a.type?'selected':'')+'>'+t+'</option>').join('')+'</select></label><p>'+({'Viewer':'General Nook pages only.','Site owner':'This portal opens site intake and can show shared studies.','Customer':'This portal opens a compute requirements brief.'}[a.type])+'</p></div><div class="line" style="margin-top:22px"><h2>Sites</h2>'+btn('+ Add site','outside')+'</div>'+ (rows||'<p>No sites yet. Collect details in the portal or add a site from an existing conversation.</p>')+'<h2 style="margin-top:22px">Studies</h2>'+listStudies(a,true)+(a.brief?'<div class="card"><h2>Compute brief</h2><p>'+esc(a.brief)+'</p></div>':'')+'</div></div>';return}
- const pages=a.type==='Viewer'?['Home']:a.type==='Site owner'?['Sites','Studies']:['Requirements','Studies'];
- if(!pages.includes(tab))tab=pages[0];
- let body='';
- if(tab==='Home')body='<div class="card"><h2>What is Nook</h2><p>Nook builds modular data centers at sites with available power.</p></div>';
- if(tab==='Sites')body=a.sites.map(s=>'<div class="card"><strong>'+esc(s.site)+'</strong><p>'+esc(s.location)+'</p></div>').join('')+siteForm();
- if(tab==='Studies')body=listStudies(a,false);
- if(tab==='Requirements')body='<form class="card" data-kind="brief"><h2>Your compute requirements</h2><label>Capacity, preferred location and timing<textarea required name="brief">'+esc(a.brief)+'</textarea></label><button class="primary">Save brief</button></form>';
- $('main').innerHTML='<div class="line"><div><span class="sub">Portal preview · '+esc(a.type)+'</span><h1>'+esc(a.name)+'</h1></div>'+btn('← Back to Customer Review','exit')+'</div><nav class="tabs">'+pages.map(p=>btn(p,'tab','plain '+(tab===p?'chosen':''),p)).join('')+'</nav>'+body;
-}
-surface.onchange=e=>{if(e.target.id==='type'){db[idx].type=e.target.value;draw()}};
-surface.onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=db[idx],k=b.dataset.act,v=b.dataset.val;
- if(k==='directory')side='directory';if(k==='pick'){idx=+v;side='founder';}if(k==='preview'){side='portal';tab=''}if(k==='exit')side='founder';if(k==='tab')tab=v;
- if(k==='add'){modal('New account',form('account',input('name','Company or account name','',true)+'<label>Account type<select name="type">'+types.map(t=>'<option>'+t+'</option>').join('')+'</select></label>','Create account'));return}
- if(k==='outside'){modal('Add site',form('external',input('site','Site name','',true)+input('location','Location','',true)+input('note','Source or notes'),'Save site'));return}
- if(k==='draft'){editing=+v;modal('Draft study',form('study',input('title','Study title',a.sites[editing].site+' · Capacity study',true)+'<label>Findings or summary from your study<textarea required name="summary"></textarea></label>','Save draft'));return}
- if(k==='share')a.studies[+v].shared=!a.studies[+v].shared;
- if(k==='cancel')$('dialog').close();draw()};
-surface.onsubmit=e=>{e.preventDefault();const f=e.target,o=Object.fromEntries(new FormData(f)),a=db[idx];switch(f.dataset.kind){case 'account':db.push({name:o.name,type:o.type,sites:[],studies:[]});idx=db.length-1;side='founder';break;case 'external':case 'site':a.sites.push(o);break;case 'study':a.studies.push({...o,site:editing,shared:false});break;case 'brief':a.brief=o.brief;break}if($('dialog').open)$('dialog').close();draw()};
-$('reset').onclick=()=>{db=fresh();idx=0;side='directory';tab='Home';draw()};draw();
-
 }
 
 function founderHome() {
@@ -729,8 +676,7 @@ function founderHome() {
   menu.setAttribute("aria-label", "Internal management section");
   const sections = new Map([
     ["customers", ["Customer Review", customers]],
-    ["account-demo", ["Account demo", accountDemo]],
-    ["users", ["Manage Users", admin]],
+    ["users", ["Users", admin]],
     ["view-as", ["View as", viewAs]],
     ["activity", ["Activity Log", activity]],
   ]);
@@ -755,3 +701,4 @@ function founderHome() {
   render();
 }
 boot().catch(e=>message(root,e.message));
+
