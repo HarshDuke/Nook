@@ -53,7 +53,7 @@ async function initializeAccounts(db) {
   }
 }
 async function configuredType(db, person) {
-  return person.company ? (await by(db,"companyProfiles","name",person.company))?.accountType : person.accountType;
+  return person.company ? person.memberType || (await by(db,"companyProfiles","name",person.company))?.accountType : person.accountType;
 }
 async function issue(db, p, digest, verified, founderEmail) {
   await db.insert("sessions", {
@@ -411,18 +411,18 @@ export const portal = mutation({
       if (status !== target.status && !(status === "approved" ||
           (target.status === "pending" && status === "declined") ||
           (target.status === "approved" && status === "revoked"))) throw Error("Invalid status change");
-      if (company) {
-        const profile = await by(db, "companyProfiles", "name", company);
-        if (!profile) await db.insert("companyProfiles",{name:company,accountType:i.accountType || "General"});
-        else if (i.accountType && profile.accountType !== i.accountType) await db.patch(profile._id,{accountType:i.accountType});
-      }
+      if (i.memberType !== undefined && i.memberType !== "" && !accountTypes.includes(i.memberType)) throw Error("Invalid member type");
+      const previousType = company === target.company ? target.memberType : undefined;
+      const memberType = company ? (i.memberType ?? i.accountType ?? previousType) || undefined : undefined;
+      if (company && !await by(db,"companyProfiles","name",company))
+        await db.insert("companyProfiles",{name:company,accountType:"General"});
       const accessChanged = company !== target.company || status !== target.status;
-      await db.patch(target._id,{company,status,accountType:company ? undefined : i.accountType,epoch:target.epoch + Number(accessChanged)});
+      await db.patch(target._id,{company,status,memberType,accountType:company ? undefined : i.accountType,epoch:target.epoch + Number(accessChanged)});
       if (status !== "approved") {
         const code = await by(db,"loginCodes","person",target._id);
         if (code) await db.delete(code._id);
       }
-      await log(db,p._id,"Updated user", [target.name || target.email,company,i.accountType,status].filter(Boolean).join(" · "));
+      await log(db,p._id,"Updated user", [target.name || target.email,company,memberType || i.accountType,status].filter(Boolean).join(" · "));
       return true;
     }
     if (!["invite", "approve", "decline", "revoke"].includes(a.op))
@@ -435,7 +435,7 @@ export const portal = mutation({
       decline: "declined",
     }[a.op];
     if (target) {
-      await db.patch(target._id, { status, company, epoch: target.epoch + 1 });
+      await db.patch(target._id, { status, company, memberType:company === target.company ? target.memberType : undefined, epoch: target.epoch + 1 });
       target = await db.get(target._id);
     } else {
       const id = await db.insert("people", {

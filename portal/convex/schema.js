@@ -13,6 +13,7 @@ export default defineSchema({
     status: str,
     company: maybe,
     accountType: maybe,
+    memberType: maybe,
     role: str,
     description: maybe,
     logins: num,

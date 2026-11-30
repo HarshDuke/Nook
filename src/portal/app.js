@@ -58,7 +58,7 @@ function form(parent, fields, submitLabel, onSubmit) {
       input.type = "password";
       input.autocomplete = "current-password";
     }
-    if (key === "email") input.type = "email";
+    if (key === "email" || key === "address" && title === "Additional sign-in email") input.type = "email";
     l.append(input);
     f.append(l);
   }
@@ -424,7 +424,7 @@ async function admin(p, query = "") {
   const profiles = accountDirectory(d);
   const companies = profiles.map(p=>p.name);
   const defaultType = company => profiles.find(p=>p.name===company)?.accountType || "General";
-  const typeOf = person => person.isFounder ? "Nook employee" : person.company ? defaultType(person.company) : person.accountType || "General";
+  const typeOf = person => person.isFounder ? "Nook employee" : person.company ? person.memberType || defaultType(person.company) : person.accountType || "General";
   const directory = el("div",null,"users-directory");
   const invite = el("details");
   invite.append(el("summary","Invite or create a user"));
@@ -495,20 +495,25 @@ async function admin(p, query = "") {
           }),
         );
       }
+      settings.append(el("small","Link an address this person uses to sign in with Google. Adding it sends no email."));
       form(
         settings,
-        [["address", "Additional Google email", true]],
+        [["address", "Additional sign-in email", true]],
         "Add address",
         async ({ address }) => {
           await api("addAlias", { personId: person._id, address });
           await refresh();
         },
       );
+      const currentCode = el("output");
+      currentCode.setAttribute("aria-live","polite");
       settings.append(
         button("Replace login code", async () => {
+          currentCode.textContent = "";
           const { code } = await api("issueCode", { personId: person._id });
-          settings.append(el("output", code));
+          currentCode.textContent = "Current login code · " + code;
         }),
+        currentCode,
       );
     }
     if (person.description) row.append(el("p", person.description));
@@ -516,10 +521,16 @@ async function admin(p, query = "") {
       const company = selection(companies,person.company);
       company.prepend(new Option("No account",""));
       company.value = person.company || "";
-      const type = selection(["General","Customer","Site"],typeOf(person));
+      const type = selection(["General","Customer","Site"],"General");
       function updateType() {
-        type.disabled = Boolean(company.value);
-        type.value = company.value ? defaultType(company.value) : person.accountType || "General";
+        const inherited = type.querySelector('option[value=""]');
+        if (inherited) inherited.remove();
+        if (company.value) {
+          type.prepend(new Option("Use account default ("+defaultType(company.value)+")",""));
+          type.value = company.value === person.company ? person.memberType || "" : "";
+        } else {
+          type.value = person.accountType || "General";
+        }
       }
       company.onchange = updateType;
       updateType();
@@ -531,9 +542,9 @@ async function admin(p, query = "") {
         control.setAttribute("aria-label",title);
         const field=el("label",title); field.append(control); row.append(field);
       }
-      if (!person.isFounder) row.append(el("small","Edit a shared account’s type in Accounts."));
+      if (!person.isFounder) row.append(el("small","Type sets this person’s default portal view. Account controls their shared sites and studies."));
       row.append(button("Save changes",async()=>{
-        await api("saveUser",{personId:person._id,expectedStatus:person.status,company:company.value,accountType:company.value ? undefined : type.value,status:status.value});
+        await api("saveUser",{personId:person._id,expectedStatus:person.status,company:company.value,memberType:company.value && !person.isFounder ? type.value : undefined,accountType:company.value ? undefined : type.value,status:status.value});
         dialog.close(); await refresh();
       }));
     }
@@ -764,7 +775,7 @@ async function viewAs(panel) {
   const label=el("label","Preview a person");
   label.append(select);
   for (const person of data.people.filter(p=>p.role==="viewer")) {
-    const option=el("option",[person.name || person.email,person.company || "",person.isFounder ? "Nook employee" : profiles.find(p=>p.name===person.company)?.accountType || person.accountType || "General",person.status].join(" · "));
+    const option=el("option",[person.name || person.email,person.company || "",person.isFounder ? "Nook employee" : person.memberType || profiles.find(p=>p.name===person.company)?.accountType || person.accountType || "General",person.status].join(" · "));
     option.value=person._id;
     select.append(option);
   }

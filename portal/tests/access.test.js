@@ -265,17 +265,22 @@ test("founders have separate audit identities", async () => {
 });
 
 
-test("company type is shared while each user keeps their own approval status",async()=>{
+test("members can override a company default and return to inheritance independently",async()=>{
   const db=convexTest(schema,{...import.meta.glob("../convex/*.js"),"../convex/_generated/server.js":()=>import("convex/server")});
   const call=(name,args)=>db.mutation(makeFunctionReference("store:"+name),args);
   await call("founderLogin",{email:"hvsanghi@gmail.com",subject:"sanghi",name:"Founder",fresh:"staff"});
   const op=(action,input)=>call("portal",{internal:true,digest:"staff",op:action,input});
   const people=await db.run(async ctx=>Promise.all(["A","B"].map(name=>ctx.db.insert("people",{name,status:"pending",role:"viewer",company:"Example",epoch:1,logins:0}))));
-  await op("saveUser",{personId:people[0],expectedStatus:"pending",company:"Example",status:"approved",accountType:"Site"});
-  await op("approve",{personId:people[1],expectedStatus:"pending",company:"Example"});
-  expect((await op("preview",{person:people[1]})).accountType).toBe("Site");
-  await op("saveUser",{personId:people[1],expectedStatus:"approved",company:"Example",status:"revoked",accountType:"Customer"});
-  expect(await op("preview",{person:people[0]})).toMatchObject({status:"approved",accountType:"Customer"});
+  await op("saveAccount",{name:"Example",accountType:"Site",status:"Active",create:true});
+  await op("saveUser",{personId:people[0],company:"Example",status:"approved"});
+  await op("approve",{personId:people[1],company:"Example"});
+  await op("saveUser",{personId:people[1],company:"Example",status:"approved",memberType:"General"});
+  expect((await op("preview",{person:people[0]})).accountType).toBe("Site");
+  expect((await op("preview",{person:people[1]}))).toMatchObject({company:"Example",accountType:"General"});
+  await op("saveAccount",{name:"Example",accountType:"Customer",status:"Active",previousType:"Site",previousStatus:"Active"});
+  expect((await op("preview",{person:people[1]})).accountType).toBe("General");
+  await op("saveUser",{personId:people[1],company:"Example",status:"approved",memberType:""});
+  expect((await op("preview",{person:people[1]})).accountType).toBe("Customer");
   await expect(op("approve",{personId:people[1],expectedStatus:"pending",company:"Example"})).rejects.toThrow();
 });
 

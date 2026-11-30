@@ -33,7 +33,7 @@ try {
         const payload=req.postDataJSON();
         if (op==='saveAccount') Object.assign(fixture.companyProfiles.find(p=>p.name===payload.name),{status:payload.status,accountType:payload.accountType});
         if (op==='saveUser') fixture.people[0].company=payload.company;
-        const data={saveAccount:true,saveUser:true,me:authenticated?{admin:true,status:'approved',linked:true}:null,dashboard:fixture,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
+        const data={issueCode:{code:"test-code-"+ops.filter(x=>x==="issueCode").length},saveAccount:true,saveUser:true,me:authenticated?{admin:true,status:'approved',linked:true}:null,dashboard:fixture,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
         return route.fulfill({status:data?200:403,contentType:'application/json',body:JSON.stringify(data||{})});
       }
       const res=await worker.fetch(new Request(url),env);
@@ -58,7 +58,17 @@ try {
     await page.getByRole('button',{name:'Close',exact:true}).click();
     await page.getByRole('button',{name:'Sample owner',exact:true}).click();
     await page.getByRole('dialog').getByLabel('Type',{exact:true}).waitFor();
-    const account=page.getByRole('dialog').getByLabel('Account',{exact:true});
+    const dialog=page.getByRole('dialog');
+    await dialog.getByText('Sign-in addresses and login code',{exact:true}).click();
+    for (const n of [1,2]) {
+      await dialog.getByRole('button',{name:'Replace login code'}).click();
+      await dialog.getByText('Current login code · test-code-'+n,{exact:true}).waitFor();
+    }
+    assert.equal(await dialog.locator('output').count(),1);
+    const type=dialog.getByLabel('Type',{exact:true});
+    assert.equal(await type.inputValue(),'');
+    await type.selectOption('Customer');
+    const account=dialog.getByLabel('Account',{exact:true});
     await account.selectOption('Sky Harbour sample');
     await page.getByRole('button',{name:'Save changes',exact:true}).click();
     await page.getByRole('cell',{name:'Sky Harbour sample',exact:true}).waitFor();
