@@ -87,7 +87,7 @@ try {
     await assessment.waitFor();
     assert.equal(await assessment.locator('input, select, textarea').count(),0);
     await assessment.getByRole('button',{name:'Close assessment'}).click();
-    await page.getByRole('link',{name:'One Compute',exact:true}).click();
+    await page.getByRole('link',{name:'Want compute?',exact:true}).click();
     const flexible = page.locator('.compute-benefits details').filter({hasText:'Flexible'});
     await flexible.locator('summary').click();
     assert.ok(await flexible.locator('p').isVisible());
@@ -110,7 +110,7 @@ try {
     assert.equal(await overview.getAttribute('aria-current'),'page');
     authenticated=false;
     await page.goto(app+'/portal');
-    await page.getByRole('link',{name:'One Compute',exact:true}).waitFor();
+    await page.getByRole('link',{name:'Want compute?',exact:true}).waitFor();
     assert.equal(await page.getByRole('group',{name:'Sky Harbour workspace'}).count(),0);
     await page.goto(internal+'/portal');
     await page.getByRole('button',{name:'Continue with Google'}).waitFor();

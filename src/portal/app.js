@@ -753,7 +753,7 @@ function viewerHome({company:org, member, previewRows, submissions, identity}) {
   const tabs = [
     {key:"what-is-nook",label:"What is Nook", nav, show:p=>overview(p,()=>{links.get("site-owners").click(); showAssessment();})},
     {key:"site-owners",label:"Site Owners", nav, show:p=>owners(p,showAssessment)},
-    {key:"want-compute",label:"One Compute",nav,show:compute},
+    {key:"want-compute",label:"Want compute?",nav,show:compute},
   ];
   if (org) {
     const group = el("span",null,"sage-group");
