@@ -688,7 +688,7 @@ async function boot() {
     document.querySelector(".workspace-header").before(note);
   }
   const member = me?.linked && me.status === "approved";
-  viewerHome({identity: me, company:member ? me.company : "", member, accountType:member ? me.accountType : null});
+  viewerHome({identity: me, company:member ? me.company : "", member});
 }
 
 function navigate(tabs, initial, current, parent = root) {
@@ -730,7 +730,7 @@ function accountControls(me, exit) {
   return group;
 }
 
-function viewerHome({company:org, member, previewRows, submissions, accountType, identity}) {
+function viewerHome({company:org, member, previewRows, submissions, identity}) {
   const header = document.querySelector(".workspace-header");
   const nav = el("nav", null, "workspace-nav sage-nav");
   nav.setAttribute("aria-label", "Nook");
@@ -766,8 +766,15 @@ function viewerHome({company:org, member, previewRows, submissions, accountType,
   const key = location.hash.slice(1);
   const legacy = {"for-site-owners":"site-owners","assess-your-site":"site-owners","need-compute":"want-compute"};
   const orgHash = org && org.toLowerCase().replace(/[^a-z0-9]+/g,"-");
-  const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : accountType==="Site" ? "site-owners" : accountType==="Customer" ? "want-compute" : org ? "sites" : "what-is-nook");
+  const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : "what-is-nook");
   links = navigate(tabs,initial,tab=>{if(member && !preview) api("view",{page:tab.label}).catch(()=>{});});
+  const home = links.get("what-is-nook");
+  const logo = header.querySelector(".portal-brand");
+  logo.href = home.href;
+  logo.onclick = event => {
+    home.onclick(event);
+    if (event.defaultPrevented) window.scrollTo(0, 0);
+  };
   if (org) nav.append(nav.querySelector(".sage-group"));
   if (initial==="site-owners" && key==="assess-your-site") showAssessment();
   if (preview && !member) header.append(el("span","Log in","workspace-logout"));
