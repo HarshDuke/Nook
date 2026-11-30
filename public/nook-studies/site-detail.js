@@ -41,21 +41,37 @@ function svgNode(parent,tag,attrs,text){
   if(text!==undefined)node.textContent=text;
   parent.append(node);return node;
 }
-function waterfall(title,steps,lo,hi){
-  const card=elem('article','');card.className='chart';card.append(elem('h3',title));
-  const descriptions=['Revenue','Electricity cost','Other costs','GPU depreciation','Net profit'];
-  const svg=svgNode(card,'svg',{viewBox:'0 0 350 190',role:'img','aria-label':title+'. '+steps.map((v,i)=>descriptions[i]+' '+dollars(v)).join(', ')});
-  const x=v=>110+(v-lo)*171/(hi-lo||1);
-  svgNode(svg,'line',{x1:x(0),x2:x(0),y1:9,y2:177,stroke:'#9aa89e'});
-  let total=0;
-  steps.forEach((amount,i)=>{
-    const y=17+i*34,start=i===4?0:total,end=start+amount;
-    svgNode(svg,'text',{x:0,y:y+13,fill:'#374d40','font-size':12},descriptions[i]);
-    svgNode(svg,'rect',{x:Math.min(x(start),x(end)),y,width:Math.max(.6,Math.abs(x(start)-x(end))),height:17,rx:2,fill:i===4?(end<0?'#8b3f35':'#214d38'):i===0?'#47795b':'#bf8a70'});
-    if(i<4)svgNode(svg,'line',{x1:x(end),x2:x(end),y1:y+17,y2:y+34,stroke:'#9aa89e','stroke-dasharray':'2 2'});
-    svgNode(svg,'text',{x:349,y:y+13,'text-anchor':'end','font-size':12,fill:'#263f30'},million(amount));
-    total=end;
-  });return card;
+function comparison(steps, titles, lo, hi) {
+  const table=elem('table','');
+  table.setAttribute('aria-label','Annual project economics by battery scenario');
+  const head=table.createTHead().insertRow();
+  const campus=elem('th',sites[$('campus').value].name);
+  campus.scope='col'; head.append(campus);
+  for(const title of titles){
+    const th=elem('th',title); th.scope='col'; head.append(th);
+  }
+  const body=table.createTBody();
+  const totals=steps.map(()=>0);
+  const x=value=>2+(value-lo)*96/(hi-lo||1);
+  ['Revenue','Electricity cost','Other costs','GPU depreciation','Net profit'].forEach((label,rowIndex)=>{
+    const row=body.insertRow(), heading=elem('th',label);
+    heading.scope='row';row.append(heading);
+    steps.forEach((amounts,column)=>{
+      const amount=amounts[rowIndex],isNet=rowIndex===4;
+      const start=isNet?0:totals[column],end=start+amount;
+      const cell=row.insertCell(), wrap=elem('div','');
+      const plot=svgNode(wrap,'svg',{viewBox:'0 0 100 36',preserveAspectRatio:'none','aria-hidden':'true'});
+      svgNode(plot,'line',{x1:x(0),x2:x(0),y1:0,y2:36,stroke:'#bdc8bc'});
+      const connector=(value,y1,y2)=>svgNode(plot,'line',{x1:x(value),x2:x(value),y1,y2,stroke:'#8f9e90','stroke-dasharray':'2 2'});
+      if(rowIndex)connector(totals[column],0,11);
+      if(!isNet)connector(end,25,36);
+      svgNode(plot,'rect',{x:Math.min(x(start),x(end)),y:11,width:Math.abs(x(start)-x(end)),height:14,rx:1.4,
+        fill:isNet?(end<0?'#8b4037':'#214d38'):rowIndex===0?'#47795b':'#bc8972'});
+      const value=elem('span',million(amount));value.title=dollars(amount);
+      wrap.append(value);cell.append(wrap);totals[column]=end;
+    });
+  });
+  return table;
 }
 let lastKey='', physical;
 function calculate(){
@@ -74,10 +90,9 @@ function calculate(){
   const results=all.map(s=>gpuEconomics(s,{pue:parameters.pue,systemKW:120,gpusPerSystem:72,externalITShare:.1,utilization:n('util')/100,availability:1,gpuHourRate:n('rate'),installedSystemPrice:n('price'),lifeYears:4,residualShare:0,electricityRate:n('electric'),demandRate:n('demand'),annualOperatingCosts:{operations:s.otherOpex-parameters.lease,additional:n('additional')}}));
   const steps=results.map(r=>[r.revenue,-r.electricity,r.electricity-r.cashCost,-r.depreciation,r.afterHardwareDepreciation]);
   const vals=steps.flatMap(a=>[0,a[0],a[0]+a[1],a[0]+a[1]+a[2],a[4]]);
-  $('charts').replaceChildren(...steps.map((v,i)=>waterfall(i ? names[i]+' · '+[0,lowPct,highPct][i]+'%' : names[i],v,Math.min(...vals),Math.max(...vals))));
+  $('charts').replaceChildren(comparison(steps,[names[0],names[1]+' · '+lowPct+'%',names[2]+' · '+highPct+'%'],Math.min(...vals),Math.max(...vals)));
   const i=selected,s=all[i],r=results[i];
-  $('source').textContent=site.name+' · '+(site.code===site.profile?'Campus-specific synthetic profile':'Sugar Land synthetic proxy');
-  panel('power',mw(s.facility)+' facility',[['Connection / maximum site usage',service+' MW / '+peak+' MW'],['Reserve on remaining headroom','5%'],['Battery power / nameplate energy',mw(s.battery)+' / '+(s.energy/1000).toFixed(2)+' MWh'],['Fully served modeled days',(365-s.badDays)+' / 365']]);
+  panel('power',mw(s.facility)+' facility',[['Load profile',site.code===site.profile?'Campus-specific synthetic load':'Sugar Land synthetic load'],['Connection / maximum site usage',service+' MW / '+peak+' MW'],['Reserve on remaining headroom','5%'],['Battery power / nameplate energy',mw(s.battery)+' / '+(s.energy/1000).toFixed(2)+' MWh'],['Fully served modeled days',(365-s.badDays)+' / 365']]);
   panel('fleet',r.systems+' racks · '+r.gpus.toLocaleString()+' GPUs',[['IT capacity at PUE 1.30',mw(s.it)],['External networking and storage','10% of IT power'],['GB200 NVL72 planning estimate','120 kW · 72 GPUs/rack']]);
   panel('revenue',million(r.revenue)+' / year',[['Rental rate per GPU-hour',n('rate').toLocaleString('en-US',{style:'currency',currency:'USD'})],['Billable utilization',n('util')+'%'],['Annual billed GPU-hours',Math.round(r.billedGPUHours).toLocaleString()]]);
   panel('cost',million(r.cashCost)+' / year operating',[['Electricity incl. demand',dollars(r.electricity)],['Other annual operating costs',dollars(r.cashCost-r.electricity)],['Facility and battery investment',dollars(s.capex)],['GPU rack hardware investment',dollars(r.hardwareCost)],['GPU depreciation · 4 years, straight line',dollars(r.depreciation)]]);
