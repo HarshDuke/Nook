@@ -1,3 +1,4 @@
+import { assessmentReference } from './assessmentReference';
 import { internalMutationGeneric as mutation, internalQueryGeneric as query, makeFunctionReference } from 'convex/server';
 import { v } from 'convex/values';
 import { context } from './store';
@@ -31,16 +32,17 @@ export const accept = mutation({
         sameFiles=f.kind===old.kind && f.name===old.name && current?.sha256===stored?.sha256;
       }
       for(const f of files) await ctx.storage.delete(f.blob);
-      return sameAnswers && sameFiles ? {reference:prior._id} : {conflict:true};
+      return sameAnswers && sameFiles ? {reference:await assessmentReference(ctx.db,prior)} : {conflict:true};
     }
     const identity=await context(ctx.db,digest);
     const person=identity?.session.verified && identity.person.status==='approved' && !identity.session.founderEmail ? identity.person._id : null;
-    const id=await ctx.db.insert('assessments',{requestId,answers,files,status:'queued',revision:1,...(person?{person}:{})});
+    const reference=await assessmentReference(ctx.db);
+    const id=await ctx.db.insert('assessments',{requestId,reference,answers,files,status:'queued',revision:1,...(person?{person}:{})});
     if(person) await ctx.db.insert('submissions',{person,site:answers.site,address:answers.address,utility:answers.utility||'',
       connection:[answers.capacity,answers.unit].filter(Boolean).join(' '),consumption:answers.peak||'',future:answers.growth||'',
-      internet:answers.fiber||'',zoning:answers.zone||'',notes:'Full assessment '+id});
+      internet:answers.fiber||'',zoning:answers.zone||'',notes:'Full assessment '+reference});
     await ctx.scheduler.runAfter(0,run,{id,revision:1});
-    return {reference:id};
+    return {reference};
   }
 });
 

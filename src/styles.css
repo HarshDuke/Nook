@@ -216,3 +216,46 @@
 .portal-shell .workspace-account { display:flex; align-items:center; gap:12px; margin-left:auto; min-width:0; font:500 14px/1.4 var(--sans); color:var(--muted); }
 .workspace-account span { overflow-wrap:anywhere; }
 .portal-shell .workspace-account .workspace-logout { margin:0; white-space:nowrap; }
+
+/* Founder site review */
+.portal-shell .assessment-desk { max-width:1440px; margin:auto; padding:clamp(18px,3vw,48px); color:#193b30; }
+.portal-shell .assessment-desk h1 { font:550 clamp(30px,3vw,45px)/1.12 var(--display); margin:0 0 24px; letter-spacing:-.04em; }
+.screen-layout { display:grid; grid-template-columns:minmax(175px,240px) minmax(0,1fr); align-items:start; gap:clamp(16px,2.5vw,35px); }
+.assessment-desk .screen-index { padding:14px; background:#eef2e7; border:1px solid #c9d4c0; border-radius:8px; }
+.assessment-desk .screen-index h2 { font:650 14px var(--sans); margin:0 0 12px; }
+.assessment-desk .screen-index button { display:block; width:100%; margin:0 0 4px; padding:10px 12px; text-align:left; background:transparent; color:#294c38; border:1px solid transparent; border-radius:5px; }
+.assessment-desk .screen-index button[aria-pressed=true] { border-color:#9cae8b; background:#fffef8; }
+.assessment-desk .screen-index small { display:block; margin-top:3px; font-weight:400; color:#50634f; }
+.assessment-desk [hidden] { display:none!important; }
+.screen-detail { min-width:0; display:grid; gap:12px; }
+.assessment-desk .screen-heading { display:flex; align-items:start; justify-content:space-between; gap:15px; padding:0 0 5px; border:0; background:none; }
+.assessment-desk .screen-heading h2 { font:600 clamp(24px,3vw,35px)/1.12 var(--display); margin:0; overflow-wrap:anywhere; }
+.assessment-desk .screen-heading p { margin:6px 0 0; color:#526556; overflow-wrap:anywhere; }
+.screen-code { padding:5px 8px; border:1px solid #c5d0bb; border-radius:4px; font:13px monospace; letter-spacing:.08em; }
+.assessment-desk .screen-card { padding:clamp(14px,2vw,24px); border:1px solid #cbd5c2; border-radius:8px; background:#fffef8; min-width:0; }
+.assessment-desk .screen-card h3 { font:640 20px/1.22 var(--display); margin:0 0 13px; }
+.assessment-desk .screen-card p { margin:6px 0; color:#4e6352; }
+.screen-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.screen-metrics>div { display:grid; align-content:start; gap:5px; padding:10px; background:#f1f4e9; border-radius:5px; }
+.screen-metrics small,.screen-file small { color:#425d4a; font-size:13px; }
+.screen-metrics strong { font:600 clamp(17px,1.55vw,25px) var(--display); }
+.screen-metrics span { font-size:12px; color:#596d5a; }
+.screen-finding { display:grid; grid-template-columns:66px 1fr; gap:12px; padding:11px 0; border-top:1px solid #e1e6d9; }
+.screen-finding p { font-size:14px; overflow-wrap:anywhere; }
+.screen-level { justify-self:start; align-self:start; padding:3px 8px; border-radius:4px; font:600 12px var(--sans); }
+.screen-level.check { color:#803c25; background:#f8e4d8; }
+.screen-level.missing { color:#745513; background:#f4edcf; }
+.screen-level.verify { color:#425a46; background:#e8eee3; }
+.screen-table { overflow-x:auto; }
+.assessment-desk .screen-table table { width:100%; font-size:14px; }
+.screen-card summary { cursor:pointer; font-weight:650; }
+.screen-card h4 { margin:18px 0 8px; }
+.screen-fields,.screen-file { display:grid; grid-template-columns:minmax(110px,.7fr) minmax(0,1.3fr); gap:6px 14px; margin:10px 0; font-size:14px; }
+.screen-fields dt,.screen-file small { color:#546855; }
+.screen-fields dd,.screen-file a { margin:0; overflow-wrap:anywhere; }
+.screen-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.portal-shell .screen-actions button { background:#e7eddf; color:#284a35; border-radius:5px; margin:0; }
+@media(max-width:760px){
+  .screen-layout{grid-template-columns:1fr}.screen-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .assessment-desk .screen-index>div{max-height:160px;overflow-y:auto}
+}

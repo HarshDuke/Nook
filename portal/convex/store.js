@@ -1,3 +1,5 @@
+import { qualifyAssessment } from '../../src/assessment/review.mjs';
+import { assessmentReference } from './assessmentReference';
 import { internalMutationGeneric as mutation, makeFunctionReference } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { founderEmails, canManage, canReadReport, emailKey, validSession, original, mirror, previousMirrorName, accountName, studySource } from "./policy";
@@ -291,7 +293,11 @@ export const portal = mutation({
     if (!canManage(p, s)) throw Error("Administrator access required");
     if (a.op === "assessmentList") {
       const page=await db.query("assessments").order("desc").paginate({numItems:30,cursor:i.cursor||null});
-      return {...page,page:page.page.map(row=>({id:row._id,site:row.answers.site,status:row.status,date:row._creationTime}))};
+      const summaries=[];
+      for(const row of page.page){
+        summaries.push({id:row._id,reference:await assessmentReference(db,row),site:row.answers.site,status:row.status,date:row._creationTime});
+      }
+      return {...page,page:summaries};
     }
     if (["assessmentDetail","assessmentFile","assessmentRetry","assessmentSettings"].includes(a.op)) {
       const id=db.normalizeId("assessments",String(i.id)), row=id && await db.get(id);
@@ -318,7 +324,8 @@ export const portal = mutation({
         await scheduler.runAfter(0,makeFunctionReference("processAssessment:process"),{id,revision});
         return true;
       }
-      return {answers:row.answers,status:row.status,revision:row.revision,overrides:row.overrides||{},overrideNote:row.overrideNote||"",report:row.status==="queued"?null:row.report||null,normalized:Boolean(row.profile),
+      const evidence=await Promise.all(row.files.map(async f=>({kind:f.kind,name:f.name,sha256:(await db.system.get(f.blob))?.sha256})));
+      return {screen:qualifyAssessment(row,evidence),reference:await assessmentReference(db,row),answers:row.answers,status:row.status,revision:row.revision,overrides:row.overrides||{},overrideNote:row.overrideNote||"",report:row.status==="queued"?null:row.report||null,normalized:Boolean(row.profile),
         files:row.files.map(({kind,name,size})=>({kind,name,size}))};
     }
     if (a.op === "preview") {
