@@ -7,6 +7,7 @@ export default defineSchema({
   people: defineTable({
     email: maybe,
     name: str,
+    founderSubject: maybe,
     subject: maybe,
     status: str,
     company: maybe,
@@ -16,7 +17,7 @@ export default defineSchema({
     lastLogin: v.optional(num),
     lastActive: v.optional(num),
     epoch: num,
-  }).index("email", ["email"]),
+  }).index("email", ["email"]).index("founderSubject", ["founderSubject"]),
   loginCodes: defineTable({ person: v.id("people"), digest: str })
     .index("person", ["person"])
     .index("digest", ["digest"]),
@@ -40,6 +41,7 @@ export default defineSchema({
     epoch: num,
     expires: num,
     verified: v.boolean(),
+    founderEmail: maybe,
   }).index("digest", ["digest"]),
   activity: defineTable({
     person: v.id("people"),

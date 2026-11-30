@@ -5,8 +5,10 @@ const el = (tag, text, cls) => {
   if (cls) node.className = cls;
   return node;
 };
+const internalConsole = location.origin === "https://internal.nookinfra.com";
+const apiPath = internalConsole ? "/api/internal/" : "/api/portal/";
 async function api(op, input = {}) {
-  const r = await fetch("/api/portal/" + op, {
+  const r = await fetch(apiPath + op, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -36,7 +38,7 @@ function button(label, action) {
   return b;
 }
 function google(label = "Continue with Google") {
-  return button(label, () => location.assign("/api/portal/google"));
+  return button(label, () => location.assign(apiPath + "google"));
 }
 function form(parent, fields, submitLabel, onSubmit) {
   const f = el("form");
@@ -97,12 +99,9 @@ const logout = (destination = "/") =>
 function login() {
   const p = el("section", null, "panel login-panel");
   root.replaceChildren(p);
-  if (location.pathname === "/admin-login") {
-    p.append(el("h1", "Administrator login"));
-    form(p, [["code", "Administrator code", true]], "Log in", async data => {
-      await api("adminCode", data);
-      location.assign("/portal#users");
-    });
+  if (internalConsole) {
+    p.append(el("h1", "Nook internal"), el("p", "Sign in with your founder Google account."), google());
+    if (location.search.includes("error=google")) message(p, "This account could not sign in.");
     return;
   }
   const request = new URLSearchParams(location.search).has("request");
@@ -125,9 +124,7 @@ function login() {
     await api("code", data);
     location.assign("/portal");
   });
-  const staff = el("a", "Administrator login");
-  staff.href = "/admin-login";
-  p.append(staff);
+
 }
 function textBlock(p, title, body) {
   p.append(el("h3", title), el("p", body));
@@ -152,7 +149,7 @@ function compute(panel) {
   panel.append(document.querySelector("#compute-guide").content.cloneNode(true));
 }
 
-async function assess(p) {
+async function assess(p, preview = false, submissions = []) {
   p.append(el("h1", "Assess Your Site"));
   form(
     p,
@@ -169,25 +166,27 @@ async function assess(p) {
     ],
     "Submit site",
     async (d) => {
+      if (preview) return;
       await api("submit", d);
       p.replaceChildren();
       await assess(p);
       p.prepend(el("p", "Site submitted."));
     },
   );
+  if (preview) {
+    p.querySelectorAll("input, button, select").forEach(field => field.disabled = true);
+  }
   p.append(el("h3", "Your submissions"));
-  for (const row of await api("mine"))
+  for (const row of preview ? submissions : await api("mine"))
     p.append(
       el("p", row.site + " · " + row.address + " · " + date(row._creationTime)),
     );
 }
-async function company(p, name, adminView = false) {
-  p.append(el("h1", name));
-  const rows = adminView
-    ? (await api("dashboard")).reports.filter(r => r.company === name && r.shared).map(r => ({...r, id:r._id}))
-    : await api("sites");
+async function company(p, name, page, previewRows) {
+  p.append(el("h1", page === "Sites" ? name + " sites" : "Site studies"));
+  const rows = previewRows ?? await api("sites");
   if (!rows.length) p.append(el("p", "Your shared analyses will appear here."));
-  if (name === "Sky Harbour" && ["Sugar Land Regional Airport", "Nashville International Airport"].every(site => rows.some(r => r.site === site))) {
+  if (page === "Studies" && name === "Sky Harbour" && ["Sugar Land Regional Airport", "Nashville International Airport"].every(site => rows.some(r => r.site === site))) {
     const study = el("div", null, "study-entry");
     study.append(el("h2", "How much compute could the hangars support?"), el("p", "Select an airport, compare four battery scenarios and adjust the economics. The current study uses a PUE of 1.30."));
     for (const [label, path] of [["Open full study ↗", "study.html"], ["Download models and data (ZIP)", "models.zip"]]) {
@@ -200,7 +199,7 @@ async function company(p, name, adminView = false) {
   for (const row of rows) {
     p.append(
       button(row.site, async () => {
-        const r = await api("report", { id: row.id });
+        const r = previewRows ? row : await api("report", { id: row.id });
         p.replaceChildren(
           el("h1", r.site),
           el("p", r.version),
@@ -223,7 +222,7 @@ async function company(p, name, adminView = false) {
         p.append(
           button("Back to sites", async () => {
             p.replaceChildren();
-            await company(p, name, adminView);
+            await company(p, name, page, previewRows);
           }),
         );
       }),
@@ -232,14 +231,26 @@ async function company(p, name, adminView = false) {
 }
 async function customers(panel) {
   const data = await api("dashboard");
-  panel.append(el("h1", "Customer activity"));
+  panel.append(el("h1", "Customers"));
   const picker = el("select");
   const label = el("label", "Customer or person");
   label.append(picker);
   const body = el("div", null, "customer-detail");
   panel.append(label, body);
-  const people = new Map(data.people.map(person => [person._id, person]));
+  const people = new Map(data.people.filter(person=>person.role==="viewer").map(person => [person._id, person]));
   const companies = [...new Set([...data.reports, ...data.people].map(r => r.company).filter(Boolean))].sort();
+  const directory = el("div",null,"customer-directory");
+  for (const name of companies) {
+    const row = el("div",null,"preview-row");
+    const members = data.people.filter(person=>person.role==="viewer" && person.company===name);
+    const shared = data.reports.filter(report=>report.company===name && report.shared);
+    const detail = button(name,()=>{picker.value="org/"+name;render();body.scrollIntoView({block:"start"});});
+    const preview = el("a","View as customer →");
+    preview.href="/portal?preview="+encodeURIComponent(name);
+    row.append(detail,el("span",members.length+" members · "+shared.length+" shared reports"),preview);
+    directory.append(row);
+  }
+  label.before(directory);
   function group(title, options) {
     const list = el("optgroup");
     list.label = title;
@@ -528,79 +539,137 @@ async function boot() {
     return;
   }
   let me;
-  try {
-    me = await api("me");
-  } catch (e) {
-    login();
-    message(root.querySelector(".panel"), e.message);
-    return;
+  try { me = await api("me"); } catch {
+    if (internalConsole) return login();
   }
-  if (!me.linked || me.status === "pending") {
-    const p = el("section", null, "panel login-panel");
-    root.replaceChildren(p);
-    if (!me.linked)
-      p.append(
-        el("h1", "Welcome to Nook"),
-        el(
-          "p",
-          "Your code was accepted. Connect the invited Google account to finish setup.",
-        ),
-        google("Connect Google"),
-      );
-    else {
-      p.append(
-        el("h1", "Access pending"),
-        el(
-          "p",
-          "Nook has received your request. Once approved, sign in again to open your workspace.",
-        ),
-      );
-      form(
-        p,
-        [["note", "Company and reason for requesting access", true]],
-        "Save request details",
-        async (d) => {
-          await api("request", d);
-          p.append(el("p", "Request details saved."));
-        },
-      );
-    }
-    p.append(logout());
-    return;
+  if (internalConsole) {
+    if (!me?.admin) return login();
+    const params = new URLSearchParams(location.search);
+    if (!params.has("preview")) return founderHome();
+    const org = params.get("preview");
+    const view = await api("preview", {company:org, person:params.get("person"), public:params.has("public")});
+    const banner = el("aside", null, "preview-banner");
+    const back = el("a", "← Exit preview");
+    back.href = "/portal#view-as";
+    banner.append(el("strong", "Read-only preview"), el("span", [view.name, view.company || (view.member ? "General access" : "Public visitor"),view.status].filter(Boolean).join(" · ")), back);
+    document.querySelector(".workspace-header").before(banner);
+    return viewerHome({...view,previewRows:view.reports});
   }
-  const header = document.querySelector(".workspace-header");
-  const nav = el("nav", null, "workspace-nav");
-  nav.setAttribute("aria-label", "Workspace");
-  const exit = logout(me.admin ? "/admin-login" : "/");
-  if (me.admin) header.querySelector(".portal-brand").href = "/portal#users";
-  exit.className = "workspace-logout";
-  header.append(nav, exit);
-  const tabs = me.admin ? [["Users", admin], ["Activity", activity]] : [
-    ["What is Nook", (panel) => overview(panel, () => assessmentButton.click())],
-    ...(me.company ? [[me.company, (panel) => company(panel, me.company)]] : []),
-    ["For Site Owners", panel => owners(panel, () => { assessmentButton.click(); window.scrollTo(0, 0); })],
-    ["Assess Your Site", assess],
-    ["Need compute?", compute],
-  ];
-  let assessmentButton;
-  let requestedButton;
-  const initialHash = location.hash;
-  for (const [label, show] of tabs) {
-    const b = button(label, async () => {
-      for (const other of nav.children) other.removeAttribute("aria-current");
-      b.setAttribute("aria-current", "page");
-      history.replaceState(null, "", hash);
-      requestedButton = undefined;
-      const panel = el("section", null, "panel workspace-page");
-      root.replaceChildren(panel);
-      await show(panel);
-      if (!me.admin) api("view",{page:label}).catch(()=>{});
-    });
-    const hash = "#" + label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "");
-    if (initialHash === hash) requestedButton = b;
-    if (show === assess) assessmentButton = b;
-    nav.append(b);
+  if (me && (!me.linked || me.status === "pending") && location.pathname !== "/login") {
+    const note = el("aside", null, "preview-banner");
+    note.append(el("span", me.linked ? "Customer workspace access pending" : "Connect your invited Google account to finish setup"), me.linked ? logout() : google("Connect Google"));
+    if (me.linked) form(note, [["note","Company and reason for requesting access",true]], "Save request details", d => api("request",d));
+    document.querySelector(".workspace-header").before(note);
   }
-  (requestedButton || nav.firstChild).click();
+  const member = me?.linked && me.status === "approved";
+  viewerHome({company:member ? me.company : "", member});
 }
-boot().catch((e) => message(root, e.message));
+
+function navigate(tabs, initial, current, parent = root) {
+  const links = new Map();
+  const activate = async key => {
+    const tab = tabs.find(t => t.key === key);
+    if (!tab) return;
+    for (const [id, link] of links) {
+      if (id === key) link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    }
+    const panel = el("section", null, "panel workspace-page");
+    parent.replaceChildren(panel);
+    try { await tab.show(panel); current?.(tab); }
+    catch (error) { message(panel, error.message); }
+  };
+  for (const tab of tabs) {
+    const link = el("a", tab.label);
+    link.href = "#" + tab.key;
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (location.hash !== link.hash) history.pushState(null,"",link.hash);
+      activate(tab.key);
+    };
+    tab.nav.append(link);
+    links.set(tab.key,link);
+  }
+  window.addEventListener("popstate", () => activate(links.has(location.hash.slice(1)) ? location.hash.slice(1) : initial));
+  activate(initial);
+  return links;
+}
+
+function viewerHome({company:org, member, previewRows, submissions}) {
+  const header = document.querySelector(".workspace-header");
+  const nav = el("nav", null, "workspace-nav sage-nav");
+  nav.setAttribute("aria-label", "Nook");
+  header.append(nav);
+  const preview = Array.isArray(previewRows);
+  let links;
+  function showAssessment() {
+    if (!member && !preview) return location.assign("/submit-site");
+    const panel = el("section",null,"panel workspace-page");
+    root.replaceChildren(panel);
+    assess(panel,preview,submissions).catch(e=>message(panel,e.message));
+    window.scrollTo(0,0);
+  }
+  const tabs = [
+    {key:"what-is-nook",label:"What is Nook", nav, show:p=>overview(p,()=>{links.get("site-owners").click(); showAssessment();})},
+    {key:"site-owners",label:"Site Owners", nav, show:p=>owners(p,showAssessment)},
+    {key:"want-compute",label:"Want compute?",nav,show:compute},
+  ];
+  if (org) {
+    const group = el("span",null,"sage-group");
+    group.setAttribute("role","group");
+    group.setAttribute("aria-label",org + " workspace");
+    group.append(el("strong",org));
+    nav.append(group);
+    for (const label of ["Sites","Studies"]) tabs.push({key:label.toLowerCase(),label,nav:group,show:p=>company(p,org,label,previewRows)});
+  }
+  const key = location.hash.slice(1);
+  const legacy = {"for-site-owners":"site-owners","assess-your-site":"site-owners","need-compute":"want-compute"};
+  const orgHash = org && org.toLowerCase().replace(/[^a-z0-9]+/g,"-");
+  const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : org ? "sites" : "what-is-nook");
+  links = navigate(tabs,initial,tab=>{if(member && !preview) api("view",{page:tab.label}).catch(()=>{});});
+  if (org) nav.append(nav.querySelector(".sage-group"));
+  if (initial==="site-owners" && key==="assess-your-site") showAssessment();
+  if (preview && !member) header.append(el("span","Log in","workspace-logout"));
+  if (!preview) {
+    const action = member ? logout() : el("a","Log in");
+    if (!member) action.href="/login";
+    action.className="workspace-logout";
+    header.append(action);
+  }
+}
+
+async function viewAs(panel) {
+  const data = await api("dashboard");
+  panel.append(el("h1","View as"),el("p","Open a read-only workspace using your founder login."));
+  const companies = [...new Set([...data.people,...data.reports].map(r=>r.company).filter(Boolean))].sort();
+  const publicLink = el("a","Public visitor →","preview-row");
+  publicLink.href="/portal?preview=&public";
+  panel.append(publicLink);
+  for (const org of ["",...companies]) {
+    const row=el("a",null,"preview-row");
+    row.href="/portal?preview="+encodeURIComponent(org);
+    row.append(el("strong",org || "General access"),el("span",org ? data.reports.filter(r=>r.company===org && r.shared).length+" shared reports" : "Public navigation"),el("span","Open preview →"));
+    panel.append(row);
+  }
+  const select=el("select");
+  const label=el("label","Preview a person");
+  label.append(select);
+  for (const person of data.people.filter(p=>p.role==="viewer")) {
+    const option=el("option",[person.name || person.email,person.company || "General",person.status].join(" · "));
+    option.value=person._id;
+    select.append(option);
+  }
+  if (select.options.length) panel.append(label,button("Open person preview",()=>location.assign("/portal?preview=&person="+encodeURIComponent(select.value))));
+}
+
+function founderHome() {
+  const header=document.querySelector(".workspace-header");
+  const nav=el("nav",null,"workspace-nav sage-nav");
+  nav.setAttribute("aria-label","Founder console");
+  header.append(nav,logout("/login"));
+  const tabs=[["customers","Customers",customers],["view-as","View as",viewAs],["users","Users & access",admin],["activity","Activity",activity]].map(([key,label,show])=>({key,label,show,nav}));
+  const key=location.hash.slice(1);
+  navigate(tabs,tabs.some(t=>t.key===key)?key:"customers");
+}
+boot().catch(e=>message(root,e.message));

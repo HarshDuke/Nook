@@ -24,6 +24,10 @@
     {
       "pattern": "app.nookinfra.com",
       "custom_domain": true
+    },
+    {
+      "pattern": "internal.nookinfra.com",
+      "custom_domain": true
     }
   ],
   "keep_vars": true,

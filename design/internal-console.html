@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nook internal · Design preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f1;color:#17392e;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}header,main,.note{padding-inline:clamp(20px,6vw,90px)}header{display:flex;align-items:center;gap:32px;height:84px;border-bottom:1px solid #d6ded3;white-space:nowrap;overflow:auto}b.logo{font:bold 48px Georgia;letter-spacing:-4px}.logo i{font:20px Arial;color:#809346}.name{font:italic 18px Georgia;color:#738171}.note{background:#e4eadc;padding-block:9px;font-size:13px}button,select{font:inherit;color:inherit;cursor:pointer}button{border:0;background:none;padding:8px 0}.active{border-bottom:2px solid #647d4b}main{max-width:1320px;margin:54px auto}h1{font:normal clamp(40px,5vw,68px)/1.1 Georgia;margin:0 0 18px;letter-spacing:-.04em}p{color:#5b6c60}.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 2px;border-bottom:1px solid #d1dacd}.row strong{min-width:130px}.go{border:1px solid #c1cfbb;border-radius:6px;padding:8px 15px;background:#e8eddf}.group{display:inline-flex;align-items:center;gap:20px;border-radius:7px;background:#e1e8d6;padding:0 14px}.note button{float:right;padding:0}.hero{height:200px;background:#193b30;color:#f6f7ec;padding:32px;border-radius:4px}.hero p{color:#c7d6bc}select{padding:8px;margin:12px}.detail{max-width:600px}@media(max-width:700px){header{gap:16px;height:65px}main{margin-top:30px}.row{flex-wrap:wrap}}
+</style><div class="note" id="note"></div><header id="bar"></header><main id="body"></main><script>
+const body=document.getElementById("body"),bar=document.getElementById("bar"),note=document.getElementById("note");
+const names=['Customers','View as','Users & access','Activity'];
+let tab='Customers',view=null,page='Sites';
+const b=(s,action,c='')=>'<button class="'+c+'" data-action="'+action+'">'+s+'</button>';
+function row(a,x,y=''){return '<div class="row"><strong>'+a+'</strong><span>'+x+'</span>'+y+'</div>'}
+function draw(){
+ const preview=view!==null,org=view==='Sky Harbour';
+ note.innerHTML=preview?'Read-only preview · '+view+b('Exit preview ↗','exit'):'Design preview · Sample data';
+ bar.innerHTML='<b class="logo">nook<i>▪</i></b>'+(preview?['What is Nook','Site Owners','Want compute?'].map(x=>b(x,'page/'+x,page===x?'active':'')).join('')+(org?'<span class="group"><strong>Sky Harbour</strong>'+['Sites','Studies'].map(x=>b(x,'page/'+x,page===x?'active':'')).join('')+'</span>':''):'<span class="name">Internal</span>'+names.map(x=>b(x,'tab/'+x,x===tab?'active':'')).join(''));
+ if(preview){body.innerHTML='<div class="hero"><p>'+view+'</p><h1>'+({'What is Nook':'Big potential. Smaller footprint.','Site Owners':'Explore your site’s potential','Want compute?':'Compute capacity','Sites':'Site portfolio','Studies':'Site studies'}[page])+'</h1></div>'+(org&&['Sites','Studies'].includes(page)?row('Sugar Land','Shared study')+row('Nashville','Shared study'):page==='Site Owners'?row('Assess your site','Location, power, fiber and zoning'): '');return}
+ const views=['Public visitor','General access','Sky Harbour'];
+ body.innerHTML='<h1>'+tab+'</h1>'+({
+ 'Customers':'<p>Your customer workspaces and the reports shared with each team.</p>'+row('Sky Harbour','2 shared studies',b('View as customer →','view/Sky Harbour','go')),
+ 'View as':'<p>Choose a viewer to inspect their navigation and shared content.</p>'+views.map(x=>row(x,x==='Sky Harbour'?'Customer workspace':'Public navigation',b('Open preview →','view/'+x,'go'))).join(''),
+ 'Users & access':'<p>Example membership and access states.</p>'+row('Example site owner','Sky Harbour · Approved')+row('Example visitor','General access · Approved')+row('New request','Pending approval'),
+ 'Activity':'<p>Customer activity and founder actions keep their own attribution.</p>'+row('Founder','Previewed Sky Harbour workspace')+row('Example site owner','Opened Sugar Land study')
+ }[tab]);
+}
+document.onclick=e=>{const a=e.target.closest('[data-action]')?.dataset.action;if(!a)return;const [op,v]=a.split('/');if(op==='exit')view=null;if(op==='view'){view=v;page=v==='Sky Harbour'?'Sites':'What is Nook'}if(op==='page')page=v;if(op==='tab')tab=v;draw()};draw();
+</script></html>

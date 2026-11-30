@@ -13,12 +13,13 @@ test("invite, identity link, company access, approval, audit and revocation", as
     db.mutation(makeFunctionReference("store:" + method), args);
   const google = (email, fresh, prior = "") =>
     call("google", { email, subject: email, name: email, fresh, prior });
-  const op = (digest, op, input = {}) => call("portal", { digest, op, input });
+  const op = (digest, op, input = {}) => call("portal", { digest, op, input, internal:digest==="admin" });
   process.env.NOOK_ADMIN_EMAIL = "owner@example.org";
   const adminDigest = "a".repeat(64);
-  await call("provisionAdministrator", { digest: adminDigest });
-  expect(await call("loginCode", {code: adminDigest, fresh: "wrong-entry"})).toBe(false);
-  expect(await call("loginCode", {code: adminDigest, fresh: "admin", adminLogin: true})).toBe(true);
+  expect(await call("loginCode", {code:adminDigest,fresh:"old",adminLogin:true})).toBe(false);
+  await expect(call("founderLogin",{email:"visitor@example.org",name:"Harsh",subject:"other",fresh:"bad"})).rejects.toThrow();
+  await call("founderLogin",{email:"hvsanghi@gmail.com",name:"Founder",subject:"founder",fresh:"admin"});
+  await expect(call("portal",{digest:"admin",op:"dashboard",input:{}})).rejects.toThrow();
   await google("owner@example.org", "owner");
   expect((await op("owner", "me")).admin).toBe(false);
   await op("admin", "approve", {email: "owner@example.org"});
@@ -95,7 +96,11 @@ test("invite, identity link, company access, approval, audit and revocation", as
   await db.mutation(makeFunctionReference("seed:skyHarbour"), {});
   expect(await op("pilot", "sites")).toEqual([]);
   const report = (await op("admin", "dashboard")).reports[0];
+  expect((await op("admin","preview",{company:report.company})).reports).toEqual([]);
   await op("admin", "share", { id: report._id, shared: true });
+  expect((await op("admin","preview",{company:report.company})).reports).toHaveLength(1);
+  expect((await op("admin","preview",{company:"Other"})).reports).toEqual([]);
+  await expect(op("pilot","preview",{company:report.company})).rejects.toThrow();
   expect((await op("pilot", "report", { id: report._id })).company).toBe(
     "Sky Harbour",
   );
@@ -178,10 +183,8 @@ test("Google callback binds the browser state and accepts a verified identity", 
 test("merging a pending Google identity preserves the chosen viewer and invalidates the old session", async () => {
   const db = convexTest(schema, {...import.meta.glob("../convex/*.js"), "../convex/_generated/server.js":()=>import("convex/server")});
   const call=(name,args)=>db.mutation(makeFunctionReference("store:"+name),args);
-  const op=(digest,op,input={})=>call("portal",{digest,op,input});
-  const digest="b".repeat(64);
-  await call("provisionAdministrator",{digest});
-  await call("loginCode",{code:digest,fresh:"staff",adminLogin:true});
+  const op=(digest,op,input={})=>call("portal",{digest,op,input,internal:digest==="staff"});
+  await call("founderLogin",{email:"hvsanghi@gmail.com",name:"Founder",subject:"founder",fresh:"staff"});
   await op("staff","createNamed",{name:"Pilot",codeDigest:"pilot-code"});
   await call("google",{email:"pilot@example.org",name:"Pilot",subject:"pilot-google",prior:"",fresh:"pending"});
   const {people}=await op("staff","dashboard");

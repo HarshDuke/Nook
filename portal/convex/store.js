@@ -1,6 +1,6 @@
 import { internalMutationGeneric as mutation } from "convex/server";
 import { v } from "convex/values";
-import { canManage, canReadReport, emailKey, validSession } from "./policy";
+import { founderEmails, canManage, canReadReport, emailKey, validSession } from "./policy";
 const DAY = 86400000;
 function clean(v, n = 500) {
   if (typeof v !== "string" || v.length > n) throw Error("Invalid field");
@@ -13,11 +13,12 @@ const by = (db, table, field, value) =>
     .unique();
 const log = (db, person, event, detail = "") =>
   db.insert("activity", { person, event, detail });
-async function issue(db, p, digest, verified) {
+async function issue(db, p, digest, verified, founderEmail) {
   await db.insert("sessions", {
     person: p._id,
     digest,
     verified,
+    ...(founderEmail ? { founderEmail } : {}),
     epoch: p.epoch,
     expires: Date.now() + (verified ? 7 * DAY : 1800000),
   });
@@ -88,39 +89,21 @@ async function setCode(db, person, digest) {
   await db.insert("loginCodes", { person, digest });
 }
 
-// Deployment operators provision the shared login with a digest; the raw code stays off the database.
-export const provisionAdministrator = mutation({
-  args: { digest: v.string() },
-  handler: async ({ db }, { digest }) => {
-    if (!/^[0-9a-f]{64}$/.test(digest)) throw Error("Invalid digest");
-    const name = "Nook Administrator";
-    const existing = await db.query("people").filter(q => q.eq(q.field("name"), name)).unique();
-    if (existing) {
-      const credential = await by(db, "loginCodes", "person", existing._id);
-      if (existing.role !== "admin" || existing.status !== "approved") throw Error("Administrator unavailable");
-      if (credential?.digest !== digest) {
-        await setCode(db, existing._id, digest);
-        await db.patch(existing._id, {epoch: existing.epoch + 1});
-        await log(db, existing._id, "Rotated administrator code");
-      }
-      return;
+export const founderLogin = mutation({
+  args: { email: v.string(), subject: v.string(), name: v.string(), fresh: v.string() },
+  handler: async ({ db }, { email, subject, name, fresh }) => {
+    const address = emailKey(email);
+    if (!subject || !founderEmails.has(address)) throw Error("Founder access required");
+    let person = await by(db, "people", "founderSubject", subject);
+    if (!person) {
+      const id = await db.insert("people", {
+        founderSubject: subject, name: name || address, role: "admin",
+        status: "approved", epoch: 1, logins: 0,
+      });
+      person = await db.get(id);
     }
-    const id = await db.insert("people", { name, role: "admin", status: "approved", logins: 0, epoch: 1 });
-    await setCode(db, id, digest);
-    await log(db, id, "Administrator login provisioned");
-  },
-});
-export const switchFoundersToMembers = mutation({
-  args: {},
-  handler: async ({ db }) => {
-    const people = await db.query("people").collect();
-    if (!people.some(p => p.name === "Nook Administrator" && p.role === "admin" && p.status === "approved" && p.logins > 0))
-      throw Error("Verify dedicated administrator login first");
-    for (const p of people.filter(p => p.role === "admin" &&
-        (p.email === "hvsanghi@gmail.com" || (p.name === "Harsh Dubey" && !p.email && p.company === "Sky Harbour")))) {
-      await db.patch(p._id, { role: "viewer", company: p.company || "Sky Harbour", epoch: p.epoch + 1 });
-      await log(db, p._id, "Changed to regular user");
-    }
+    if (person.status !== "approved") throw Error("Founder access disabled");
+    await issue(db, person, fresh, true, address);
   },
 });
 
@@ -133,7 +116,7 @@ export const loginCode = mutation({
     if (attempts?.minute === minute && attempts.count >= 60) return false;
     const credential = await by(db, "loginCodes", "digest", code);
     const person = credential && (await db.get(credential.person));
-    if (!person || person.status !== "approved" || (person.role === "admin") !== Boolean(adminLogin)) {
+    if (adminLogin || !person || person.status !== "approved" || person.role === "admin") {
       const count = attempts?.minute === minute ? attempts.count + 1 : 1;
       if (attempts) await db.patch(attempts._id, { minute, count });
       else await db.insert("attempts", { bucket, minute, count });
@@ -158,12 +141,13 @@ export const redeem = mutation({
   },
 });
 export const portal = mutation({
-  args: { digest: v.string(), op: v.string(), input: v.any() },
+  args: { digest: v.string(), op: v.string(), input: v.any(), internal: v.optional(v.boolean()) },
   handler: async ({ db }, a) => {
     const ctx = await context(db, a.digest);
     if (!ctx) throw Error("Sign in required");
     const { person: p, session: s } = ctx,
       i = a.input;
+    if (Boolean(s.founderEmail) !== Boolean(a.internal)) throw Error("Wrong portal");
     if (a.op === "logout") {
       await db.delete(s._id);
       await log(db,p._id,"Signed out");
@@ -188,7 +172,7 @@ export const portal = mutation({
       throw Error("Verified membership required");
     if (a.op === "view") {
       const page = clean(i.page,100);
-      if (!["What is Nook","For Site Owners","Assess Your Site","Need compute?",p.company].includes(page))
+      if (!["What is Nook","For Site Owners","Assess Your Site","Need compute?","Site Owners","Want compute?","Sites","Studies",p.company].includes(page))
         throw Error("Unknown page");
       await log(db,p._id,"Viewed page",page);
       return true;
@@ -237,6 +221,16 @@ export const portal = mutation({
         .order("desc")
         .take(100);
     if (!canManage(p, s)) throw Error("Administrator access required");
+    if (a.op === "preview") {
+      const viewer = i.person ? await db.get(db.normalizeId("people", clean(i.person))) : null;
+      if (i.person && (!viewer || viewer.role !== "viewer")) throw Error("Unknown viewer");
+      const member = viewer ? viewer.status === "approved" : !i.public;
+      const company = member ? (viewer ? viewer.company : clean(i.company || "", 200)) || "" : "";
+      const submissions = member && viewer ? await db.query("submissions").withIndex("person", q=>q.eq("person",viewer._id)).order("desc").take(100) : [];
+      const reports = company ? await db.query("reports").withIndex("company", q => q.eq("company", company)).collect() : [];
+      await log(db, p._id, "Previewed workspace", company || "General access");
+      return {member, company, name:viewer?.name || "", status:viewer?.status || "", submissions, reports:reports.filter(r => canReadReport({role:"viewer", status:"approved", company}, {verified:true}, r))};
+    }
     if (a.op === "activityPage") {
       return db.query("activity").order("desc").paginate({cursor: i.cursor || null, numItems: 100});
     }

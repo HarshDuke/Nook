@@ -55,7 +55,8 @@ function redirect(path) {
   });
 }
 const handler = httpActionGeneric(async (ctx, req) => {
-  const origin = process.env.PORTAL_ORIGIN,
+  const internal = new URL(req.url).pathname.startsWith("/api/internal/");
+  const origin = internal ? "https://internal.nookinfra.com" : process.env.PORTAL_ORIGIN,
     client = process.env.WORKOS_CLIENT_ID,
     secret = process.env.WORKOS_API_KEY;
   if (!origin || !client || !secret)
@@ -75,7 +76,7 @@ const handler = httpActionGeneric(async (ctx, req) => {
     auth.search = new URLSearchParams({
       client_id: client,
       provider: "GoogleOAuth",
-      redirect_uri: origin + "/api/portal/callback",
+      redirect_uri: origin + (internal ? "/api/internal/callback" : "/api/portal/callback"),
       response_type: "code",
       state,
     });
@@ -110,11 +111,11 @@ const handler = httpActionGeneric(async (ctx, req) => {
       const { user } = await exchange.json();
       if (!user?.email_verified || !user.email || !user.id) return fail();
       const token = random();
-      await ctx.runMutation(ref("google"), {
+      await ctx.runMutation(ref(internal ? "founderLogin" : "google"), {
         email: user.email,
         name: [user.first_name, user.last_name].filter(Boolean).join(" "),
         subject: user.id,
-        prior,
+        ...(internal ? {} : { prior }),
         fresh: await hash(token),
       });
       const result = redirect(origin + "/portal");
@@ -131,16 +132,16 @@ const handler = httpActionGeneric(async (ctx, req) => {
     if (body.length > 8192)
       return response({ error: "Request too large" }, 413);
     const input = JSON.parse(body);
-    if (op === "code" || op === "adminCode") {
+    if (op === "adminCode" || (internal && op === "code")) return response({ error: "Google sign-in required" }, 403);
+    if (op === "code") {
       const token = random();
-      const adminLogin = op === "adminCode";
-      const value = adminLogin ? String(input.code || "") : String(input.code).replace(/[\s-]/g, "").toLowerCase();
+      const value = String(input.code).replace(/[\s-]/g, "").toLowerCase();
       const args = { code: await hash(value), fresh: await hash(token) };
-      const legacy = !adminLogin && /^[0-9a-f]{32}$/.test(value);
+      const legacy = /^[0-9a-f]{32}$/.test(value);
       if (legacy) await ctx.runMutation(ref("redeem"), args);
       else if (
-        (adminLogin ? value.length < 12 || value.length > 128 : value.length !== 12) ||
-        !(await ctx.runMutation(ref("loginCode"), { ...args, adminLogin }))
+        value.length !== 12 ||
+        !(await ctx.runMutation(ref("loginCode"), args))
       )
         return response(
           { error: "Code unavailable. Check the code or try again later." },
@@ -161,6 +162,7 @@ const handler = httpActionGeneric(async (ctx, req) => {
       op,
       input,
       digest: prior,
+      internal,
     });
     const result = response(
       code ? { code: code.match(/.{1,4}/g).join("-") } : data,
@@ -181,5 +183,5 @@ const handler = httpActionGeneric(async (ctx, req) => {
   }
 });
 for (const method of ["GET", "POST"])
-  router.route({ pathPrefix: "/api/portal/", method, handler });
+  for (const pathPrefix of ["/api/portal/", "/api/internal/"]) router.route({ pathPrefix, method, handler });
 export default router;
