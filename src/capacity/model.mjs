@@ -132,7 +132,11 @@ export function analyze(data,p,{includeTraces=true}={}){
   adjusted.forEach((v,i)=>{const k=month(data.dates[i]);basePeaks[k]=Math.max(basePeaks[k]||0,v);});
   const configs=[['No battery',0,0],['Low battery',p.lowPct/100,4],['Moderate battery',p.normalPct/100,4],['High battery',p.highPct/100,4]];
   const scenarios=configs.map(([name,fraction,duration])=>{
-    const result=sizeITRelative(available,dt,fraction,duration,p.pue,p.efficiency/100,p.depth/100,p.retention/100,dayIndex,days,p.targetDays);
+    const siteRated=p.batteryBasis==='site_connection' && fraction>0;
+    const fixedPower=p.capacity*fraction;
+    const fixedEnergy=fixedPower*duration;
+    const fixedUsable=fixedEnergy*p.depth/100*p.retention/100;
+    const result=siteRated ? {...sizeAvailability(available,dt,fixedPower,fixedUsable,p.efficiency/100,dayIndex,days,p.targetDays),power:fixedPower,energy:fixedEnergy,usable:fixedUsable} : sizeITRelative(available,dt,fraction,duration,p.pue,p.efficiency/100,p.depth/100,p.retention/100,dayIndex,days,p.targetDays);
     const {facility,power,energy,usable}=result,it=facility/p.pue;
     // Compare 100% coverage using the very same installed battery selected above.
     const firm=size(available,dt,power,usable,p.efficiency/100);

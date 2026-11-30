@@ -75,7 +75,9 @@ async function admin(request,env){
 }
 async function serveStudy(request, env, path) {
  const url = new URL(request.url);
- if (url.origin !== env.PORTAL_ORIGIN || request.method !== 'GET') return json({error:'Unavailable'},403);
+ const change=path==='/site-files/change-request', review=path==='/site-files/change-requests';
+ if(change && request.headers.get('Origin')!==url.origin)return json({error:'Unavailable'},403);
+ if (url.origin !== env.PORTAL_ORIGIN || request.method !== (change?'POST':'GET')) return json({error:'Unavailable'},403);
  if (!request.headers.get('Cookie')) return json({error:'Please sign in.'},401);
  async function portal(op) {
    const r = await fetch(new URL('/api/portal/'+op,env.CONVEX_SITE_URL), {
@@ -87,6 +89,25 @@ async function serveStudy(request, env, path) {
  if (!me?.linked || me.status !== 'approved' || (!me.admin && me.company !== 'Sky Harbour')) return json({error:'Report unavailable'},403);
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
+ if(change || review){
+   if(review && !me.admin)return json({error:'Unavailable'},403);
+   try{
+     await env.DB.prepare('CREATE TABLE IF NOT EXISTS site_change_requests (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, company TEXT NOT NULL, site TEXT NOT NULL, requester TEXT NOT NULL, note TEXT NOT NULL)').run();
+     if(review){
+       const {results}=await env.DB.prepare('SELECT * FROM site_change_requests ORDER BY created_at DESC').all();
+       const rows=results.map(r=>'<article><h2>'+esc(r.site)+'</h2><p>'+esc(r.company)+' · '+esc(r.requester)+' · '+esc(new Date(r.created_at).toISOString().slice(0,10))+'</p><p style="white-space:pre-wrap">'+esc(r.note)+'</p></article>').join('');
+       return html('<main class="wrap"><h1>Site change requests</h1>'+ (rows||'<p>No requests yet.</p>')+'</main>','Site change requests');
+     }
+     const body=await request.json().catch(()=>null);
+     if(!body || typeof body.note!=='string' || !body.note.trim() || body.note.length>4000 || typeof body.id!=='string' || !/^[0-9a-f-]{36}$/i.test(body.id))return json({error:'Invalid request'},400);
+     const catalog=await env.SITE_ASSETS.fetch(new URL('/internal-studies/sites.json',url));
+     if(!catalog.ok)throw Error('Site catalog unavailable');
+     const site=(await catalog.json()).find(s=>s.code===body.site);
+     if(!site)return json({error:'Unknown campus'},400);
+     await env.DB.prepare('INSERT INTO site_change_requests (id,created_at,company,site,requester,note) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(body.id,Date.now(),'Sky Harbour',site.name,me.name,body.note.trim()).run();
+     return json({saved:true});
+   }catch{return json({error:'Site requests unavailable'},503)}
+ }
  const archive = path === '/site-files/models.zip';
  const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':path==='/site-files/preview.html'?'preview.txt':'case.txt'),url));
  if (!asset.ok) return json({error:'Study file unavailable'},503);
@@ -100,7 +121,7 @@ async function serveStudy(request, env, path) {
 export default {async fetch(request,env={}){
  const url=new URL(request.url);const path=url.pathname.replace(/\/$/,'')||'/';
  const portalOrigin=env.PORTAL_ORIGIN||url.origin;
- if (path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
+ if (path==='/site-files/change-request' || path==='/site-files/change-requests' || path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
  if (env.SITE_ASSETS && /^\/nook-studies(?:\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?)*\/?$/.test(url.pathname) && ['GET','HEAD'].includes(request.method)) return env.SITE_ASSETS.fetch(request);
 
  if(['/login','/admin-login','/portal'].includes(path)&&url.origin!==portalOrigin)return Response.redirect(portalOrigin+path+url.search,302);
