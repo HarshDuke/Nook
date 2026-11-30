@@ -298,7 +298,7 @@ async function founderAssessments(panel) {
   panel.append(list,detail);
   async function open(id){
     const row=await api("assessmentDetail",{id});
-    detail.replaceChildren(el("h2",row.answers.site),el("p",row.status+" · "+row.answers.email));
+    detail.replaceChildren(el("h2",row.answers.site),el("p","Reference "+row.reference+" · "+row.status+" · "+row.answers.email));
     const raw=el("details"), answers=el("dl");
     raw.append(el("summary","Original answers"),answers);
     for(const [key,value] of Object.entries(row.answers)) if(value) answers.append(el("dt",key),el("dd",value));
@@ -349,7 +349,7 @@ async function founderAssessments(panel) {
   let cursor=null;
   async function more(){
     const page=await api("assessmentList",{cursor});
-    for(const row of page.page) list.append(button(row.site+" · "+row.status,()=>open(row.id)));
+    for(const row of page.page) list.append(button(row.site+" · "+row.reference+" · "+row.status,()=>open(row.id)));
     if(!page.page.length && !cursor) list.append(el("p","No assessments submitted yet."));
     cursor=page.continueCursor;
     loadMore.hidden=page.isDone;

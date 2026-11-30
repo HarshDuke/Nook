@@ -35,7 +35,7 @@ try {
           assert.equal(body.get('site'),'Harbor Cold Storage');
           assert.equal(body.get('typeOther'),'Bus depot');
           assert.equal(body.get('interval').name,'meter.csv');
-          return route.fulfill({json:{reference:'test-reference'}});
+          return route.fulfill({json:{reference:'KXQHMR'}});
         }
         const payload=req.postDataJSON();
         if (op==='saveAccount') Object.assign(fixture.companyProfiles.find(p=>p.name===payload.name),{status:payload.status,accountType:payload.accountType});
@@ -149,6 +149,7 @@ try {
     await page.locator('[name=consent]').check();
     await page.getByRole('button',{name:'Submit assessment'}).click();
     await page.getByText('Assessment received',{exact:true}).waitFor();
+    await page.getByText('Reference KXQHMR',{exact:true}).waitFor();
     await page.goto(internal+'/portal');
     await page.getByRole('button',{name:'Continue with Google'}).waitFor();
     assert.deepEqual(errors,[]);

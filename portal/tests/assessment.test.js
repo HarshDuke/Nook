@@ -20,10 +20,11 @@ test('guest assessment stores raw evidence once, dispatches analysis and protect
     const first=await submit();
     expect(first.status).toBe(201);
     const {reference}=await first.json();
+    expect(reference).toMatch(/^[A-Z]{6}$/);
     expect(await (await submit()).json()).toEqual({reference});
     expect((await submit('Changed facility')).status).toBe(409);
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const row=await t.query(makeFunctionReference('assessments:input'),{id:reference});
+    const row=await t.run(ctx=>ctx.db.query('assessments').withIndex('reference',q=>q.eq('reference',reference)).unique());
     expect(row.status).toBe('ROI modeled');
     expect(row.report.scenarios).toHaveLength(4);
     expect(row.report.inputs.headroomKW).toBe(4000);
@@ -33,7 +34,7 @@ test('guest assessment stores raw evidence once, dispatches analysis and protect
     expect(row.answers.typeOther).toBe('Bus depot');
     expect(row.answers.controlOther).toBeUndefined();
     expect(row.answers.email).toBe('owner@example.test');
-    const read=await t.fetch('/api/internal/assessmentDownload?id='+reference+'&index=0');
+    const read=await t.fetch('/api/internal/assessmentDownload?id='+row._id+'&index=0');
     expect(read.status).toBe(403);
   } finally {vi.unstubAllEnvs();vi.useRealTimers();}
 });
