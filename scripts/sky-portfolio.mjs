@@ -4,10 +4,18 @@ import {siteScenarios} from '../src/capacity/site-scenarios.mjs';
 
 const parameters = {...PARAMETERS, pue:1.25};
 const profiles = {}, traces = {};
-for (const code of ['SGR','BNA','SWF']) {
+for (const code of ['SGR','BNA','DVT','OPF','SWF']) {
   const sample = code === 'SWF' ? generateSkyHarbour('electrified') : generateSite(code.toLowerCase());
+  if(code!=="SWF")sample.data.load=sample.data.load.map(Math.round);
   profiles[code]=siteScenarios(sample.data,parameters);
   traces[code]={start:sample.data.dates[0],dt:sample.data.dt,load:sample.data.load};
+  if(code!=='SWF'){
+    const pack=g=>({load:g.data.load.map(Math.round), motor:g.rows.map(row=>Math.round(row.components.doorMotor*g.normalizationFactor))});
+    traces[code].motor=pack(sample).motor;
+    traces[code].history={};
+    for(const year of [2023,2024])traces[code].history[year]=pack(generateSite(code.toLowerCase(),year));
+  }
+
 }
 const groups = {
   'Operating':['SGR|Sugar Land Regional, TX','BNA|Nashville International, TN','OPF|Miami-Opa locka Executive, FL','SJC|San José Mineta International, CA','CMA|Camarillo, CA','DVT|Phoenix Deer Valley, AZ','ADS|Addison, TX','APA|Centennial, CO'],

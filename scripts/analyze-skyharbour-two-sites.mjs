@@ -6,7 +6,7 @@ import {analyze} from '../src/capacity/model.mjs';
 const out=resolve(process.argv[2]||'outputs/skyharbour-two-sites');await mkdir(out,{recursive:true});
 const results=[];
 const csv=rows=>rows.map(row=>row.map(v=>typeof v==='number'?String(Math.round(v*1e6)/1e6):'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n')+'\n';
-for(const id of Object.keys(SITES)){
+for(const id of ['sgr','bna']){
  const g=generateSite(id),report=analyze(g.data,PARAMETERS,{includeTraces:false});
  const keys=Object.keys(g.rows[0].components);
  await writeFile(resolve(out,id+'-15min.csv'),csv([['timestamp','load_kw'],...g.data.dates.map((d,i)=>[d,g.data.load[i]])]));

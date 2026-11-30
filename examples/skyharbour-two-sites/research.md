@@ -165,3 +165,8 @@ S18. FAA hangar-use policy FAQ: https://www.faa.gov/airports/airport_compliance/
 From the Nook repository: `npm run analyze:skyharbour-two-sites`.
 
 The generator has no network or AI dependency. Data outputs are in outputs/skyharbour-two-sites; research, generator and numerical results are versioned in examples/skyharbour-two-sites. The two project JSON files can be imported into Capacity Lab and saved under the Sky Harbour company with their distinct site names. Existing saved Stewart runs are not rewritten.
+
+### Four-campus explorer assumptions
+The explorer generates 2023, 2024 and 2025 as separate hypothetical operating years with fixed campus configurations. Those dates are scenario calendars, including leap day, rather than a record of commissioning or occupancy. A shared daily flight-activity multiplier (lognormal, mean 1, log standard deviation 0.42) clusters busy and quiet days across tenants. Weather and operations use separate reproducible annual seeds. Each campus-year is scaled to the assumed 6 MW maximum. The calculator runs on the 2025 quarter-hour means.
+
+Phoenix models eight Phase I bays and 134,270 rentable square feet. Miami models twelve and 160,092. Geometry comes from Sky Harbour quarterly filings. Phoenix uses a hot, dry seasonal temperature curve with summer humidity; Miami uses a humid subtropical curve. Monthly weather inputs, HVAC characteristics and event rates are planning assumptions. Fifteen-second estimates distribute each quarter-hour’s modeled motor energy into a three-minute pulse plus a staggered equipment cycle, bounded by zero and 6 MW, and preserve the interval average.
