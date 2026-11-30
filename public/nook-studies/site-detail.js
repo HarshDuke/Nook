@@ -21,7 +21,8 @@ function inputs(section,fields){
   }
   $(section).append(form);
 }
-inputs('advanced',[['rate','Rental rate ($/GPU-hour)',1],['util','Billable utilization (%)',70,100],['price','Configured rack hardware ($)',3200000],['electric','Energy rate ($/kWh)',.12],['demand','Demand ($/kW-month)',10],['additional','Additional operating costs ($/year)',0]]);
+inputs('revenue',[['rate','Rental rate ($/GPU-hour)',1],['util','Billable utilization (%)',70,100]]);
+inputs('cost',[['price','Configured rack hardware ($)',3200000],['electric','Energy rate ($/kWh)',.12],['demand','Demand ($/kW-month)',10],['additional','Additional operating costs ($/year)',0]]);
 for(const id of ['power','fleet','revenue','cost','returns']){const slot=elem('div','');slot.id=id+'Rows';$(id).append(slot)}
 function panel(id,metric,items){$(id+'Value').textContent=metric;const slot=$(id+'Rows');slot.replaceChildren();for(const [label,value] of items){const row=elem('div','');row.className='line';row.append(elem('span',label),elem('b',value));slot.append(row)}}
 import {siteScenarios} from './site-scenarios.mjs';
@@ -76,13 +77,17 @@ function calculate(){
   panel('returns',pct(r.returnAfterHardwareDepreciation)+' / year after depreciation',[['Total upfront investment',dollars(r.investment)],['Operating profit before depreciation',dollars(r.contribution)],['Net profit after GPU depreciation',dollars(r.afterHardwareDepreciation)],['Before-depreciation profit ÷ total investment',pct(r.cashReturn)],['After-depreciation profit ÷ total investment',pct(r.returnAfterHardwareDepreciation)]]);
   $('status').textContent='';
 }
-$('full').onclick=()=>$('dialog').showModal();$('done').onclick=()=>{
-  if([...$('advanced').querySelectorAll('input')].every(x=>x.reportValidity()))$('dialog').close()
-};
+const economicInputs=document.querySelectorAll('#sections .inputs input');
+if(location.hostname==='internal.nookinfra.com'){
+  $('workspace').href='/portal#customers';
+  $('workspace').textContent='Customer Review';
+  $('change').hidden=true;
+  $('change').style.display='none';
+}
 $('setup').oninput=dirty;
 $('setup').onsubmit=e=>{
-  e.preventDefault();const invalid=[...$('advanced').querySelectorAll('input')].find(x=>!x.validity.valid);
-  if(invalid){$('dialog').showModal();invalid.reportValidity();return}
+  e.preventDefault();const invalid=[...economicInputs].find(x=>!x.validity.valid);
+  if(invalid){invalid.closest('details').open=true;invalid.reportValidity();return}
   try{calculate()}catch(error){$('status').textContent=error.message}
 };
 function loadSite(){
@@ -90,10 +95,10 @@ function loadSite(){
   $('peak').textContent=mw(Math.max(...traces[sites[$('campus').value].profile].load));
   $('requestStatus').textContent='';
   // Discard any incomplete inputs before showing the new campus.
-  for(const x of $('advanced').querySelectorAll('input'))if(!x.validity.valid)x.value=x.defaultValue;
+  for(const x of economicInputs)if(!x.validity.valid)x.value=x.defaultValue;
   calculate();
 }
-for(const x of $('advanced').querySelectorAll('input'))x.defaultValue=x.value;
+for(const x of economicInputs)x.defaultValue=x.value;
 let selected=0;
 const choices=Array.from(document.querySelectorAll('.choice'));
 choices.forEach((button,i)=>button.onclick=()=>{

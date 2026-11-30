@@ -188,7 +188,7 @@ async function company(p, name, page, previewRows) {
   if (!rows.length) p.append(el("p", "Your shared analyses will appear here."));
   if (page === "Studies" && name === "Sky Harbour" && ["Sugar Land Regional Airport", "Nashville International Airport"].every(site => rows.some(r => r.site === site))) {
     const study = el("div", null, "study-entry");
-    study.append(el("h2", "How much compute could the hangars support?"), el("p", "Select an airport, compare four battery scenarios and adjust the economics. The current study uses a PUE of 1.30."));
+    study.append(el("h2", "How much compute could the hangars support?"), el("p", "Compare site capacity, battery sizing and project returns."));
     for (const [label, path] of [["Open full study ↗", "study.html"], ["Download models and data (ZIP)", "models.zip"]]) {
       const link = el("a", label);
       link.href = "/site-files/" + path;

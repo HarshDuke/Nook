@@ -114,7 +114,7 @@ async function serveStudy(request, env, path) {
    }catch{return json({error:'Site requests unavailable'},503)}
  }
  const archive = path === '/site-files/models.zip';
- const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':path==='/site-files/preview.html'?'preview.txt':'case.txt'),url));
+ const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':'preview.txt'),url));
  if (!asset.ok) return json({error:'Study file unavailable'},503);
  const headers = new Headers(securityHeaders);
  headers.set('Cache-Control','private, no-store');
