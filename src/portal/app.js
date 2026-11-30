@@ -431,6 +431,7 @@ async function admin(p, query = "") {
       const statuses = new Set([person.status,"approved",...(person.status==="pending"?["declined"]:person.status==="approved"?["revoked"]:[])]);
       for (const value of statuses) status.append(new Option(value[0].toUpperCase()+value.slice(1),value));
       for (const [title,control] of [["Company",company],["Type",type],["Status",status]]) {
+        control.setAttribute("aria-label",title);
         const field=el("label",title); field.append(control); row.append(field);
       }
       row.append(options,el("small","Company type applies to everyone assigned to that company."),button("Save changes",async()=>{
