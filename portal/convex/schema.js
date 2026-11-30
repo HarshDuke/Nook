@@ -64,6 +64,8 @@ export default defineSchema({
     person: v.id("people"),
     site: str,
     address: str,
+    description: v.optional(str),
+    requestId: v.optional(str),
     utility: str,
     connection: str,
     consumption: str,
@@ -71,7 +73,7 @@ export default defineSchema({
     internet: str,
     zoning: str,
     notes: str,
-  }).index("person", ["person"]),
+  }).index("person", ["person"]).index("personRequest", ["person","requestId"]),
 });
 
 

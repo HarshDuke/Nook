@@ -182,7 +182,62 @@ async function assess(p, preview = false, submissions = []) {
       el("p", row.site + " · " + row.address + " · " + date(row._creationTime)),
     );
 }
-function showSkyCampus(panel,page,name) {
+function siteHeading(panel,name,preview) {
+  const header=el("div",null,"site-heading");
+  const trigger=button("Add sites",()=>openSiteForm(panel,preview));
+  trigger.setAttribute("aria-haspopup","dialog");
+  header.append(el("h1",name+" sites"),trigger);
+  return header;
+}
+function openSiteForm(panel,preview) {
+  const dialog=el("dialog",null,"user-dialog site-dialog");
+  dialog.setAttribute("aria-label","Add site");
+  const body=el("div",null,"panel");
+  const header=el("header");
+  const close=button("Close",()=>dialog.close());
+  header.append(el("h2","Add site"),close);
+  const fields=el("form");
+  const controls=el("fieldset");
+  for(const [key,label,multiline,limit] of [
+    ["site","Site name",false,300],["description","Site description",true,1200],
+    ["address","Location / address",false,300],["notes","Anything else we should know? (optional)",true,1200]
+  ]) {
+    const wrap=el("label",label);
+    const input=el(multiline?"textarea":"input");
+    input.name=key; input.required=key!=="notes"; input.maxLength=limit;
+    wrap.append(input); controls.append(wrap);
+  }
+  const submit=el("button","Add site");
+  submit.type="submit"; controls.append(submit); fields.append(controls);
+  if(preview) body.append(el("small","Preview only. Submissions here are not sent."));
+  body.prepend(header); body.append(fields); dialog.append(body); panel.append(dialog);
+  dialog.onclose=()=>dialog.remove();
+  dialog.oncancel=e=>{if(controls.disabled)e.preventDefault()};
+  const requestId=crypto.randomUUID();
+  fields.onsubmit=async event=>{
+    event.preventDefault();
+    if(controls.disabled)return;
+    const values=Object.fromEntries(new FormData(fields));
+    for(const input of controls.querySelectorAll("[required]")){
+      if(!input.value.trim()){input.value="";input.reportValidity();return}
+    }
+    controls.disabled=true; close.disabled=true; submit.textContent="Submitting…";
+    try {
+      if(!preview) await api("submit",{...values,requestId});
+      const done=el("div",null,"site-success");
+      done.setAttribute("role","status");
+      const tick=el("span","✓");tick.setAttribute("aria-hidden","true");
+      done.append(tick,el("h2",preview?"Submission preview":"Site submitted"),
+        el("p",preview?"In the customer portal, the Nook team will reach out after submission.":"The Nook team will reach out to you soon."));
+      const finish=button("Done",()=>dialog.close());
+      body.replaceChildren(done,finish); finish.focus();
+    }catch(error){
+      controls.disabled=false;close.disabled=false;submit.textContent="Add site";message(body,error.message);
+    }
+  };
+  dialog.showModal();
+}
+function showSkyCampus(panel,page,name,preview) {
   const options=Array.from(document.querySelector("#sky-campuses").content.querySelectorAll("option"));
   const url=new URL(location.href);
   const selected=options.find(o=>o.value===url.searchParams.get("campus")) || options[0];
@@ -219,7 +274,7 @@ function showSkyCampus(panel,page,name) {
     item.dataset.code=option.value;
     picker.append(item);
   }
-  panel.append(el("h1",name+" sites"),picker,detail);
+  panel.append(siteHeading(panel,name,preview),picker,detail);
   select(selected);
 }
 async function company(p, name, page, previewRows) {
@@ -227,13 +282,14 @@ async function company(p, name, page, previewRows) {
     const reports=previewRows ?? await api("sites");
     const shared=["Sugar Land Regional Airport","Nashville International Airport"].every(site=>reports.some(r=>r.site===site));
     if (!shared) {
+      if(page==="Sites") p.append(siteHeading(p,name,Array.isArray(previewRows)));
       p.append(el("p","The portfolio study has not been shared."));
     } else {
-      showSkyCampus(p,page,name);
+      showSkyCampus(p,page,name,Array.isArray(previewRows));
     }
     return;
   }
-  p.append(el("h1", page === "Sites" ? name + " sites" : "Site studies"));
+  p.append(page === "Sites" ? siteHeading(p,name,Array.isArray(previewRows)) : el("h1","Site studies"));
   const rows = previewRows ?? await api("sites");
   if (!rows.length) p.append(el("p", "Your shared analyses will appear here."));
   for (const row of rows) {
@@ -322,7 +378,7 @@ async function accounts(panel, selected = "") {
     for (const [title,entries] of [
       ["Members",members.map(p=>(p.name || p.email)+" · "+p.status)],
       ["Studies",reports.map(r=>r.site+" · "+(r.shared ? "Shared" : "Draft"))],
-      ["Site submissions",data.submissions.filter(s=>members.some(p=>p._id===s.person)).map(s=>s.site+" · "+s.address)]
+      ["Site submissions",data.submissions.filter(s=>members.some(p=>p._id===s.person)).map(s=>[s.site,s.address,s.description,s.notes].filter(Boolean).join(" · "))]
     ]) {
       const section=el("section"); section.append(el("h3",title));
       for (const entry of entries.length ? entries : ["None yet"]) section.append(el("p",entry));

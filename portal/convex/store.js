@@ -249,6 +249,15 @@ export const portal = mutation({
         fields[k] = clean(i[k] || "", k === "notes" ? 2000 : 300);
       if (!fields.site || !fields.address)
         throw Error("Missing site or address");
+      if (i.requestId !== undefined) {
+        if (typeof i.requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(i.requestId))
+          throw Error("Invalid submission ID");
+        fields.requestId=i.requestId;
+        fields.description=clean(i.description || "",1200);
+        if(!fields.description) throw Error("Enter a site description");
+        const existing=await db.query("submissions").withIndex("personRequest", q=>q.eq("person",p._id).eq("requestId",i.requestId)).first();
+        if(existing) return true;
+      }
       await db.insert("submissions", { ...fields, person: p._id });
       await log(db,p._id,"Submitted site",fields.site);
       return true;

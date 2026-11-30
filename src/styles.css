@@ -161,3 +161,4 @@
 .account-detail .review-detail {padding:16px 0 0;border:0;border-top:1px solid #dbe3d6;margin-bottom:0}
 .accounts-grid ~ details {margin:20px 0}
 .campus-address{margin-top:1rem;font-style:normal;line-height:1.45}.campus-address strong{display:block;margin-bottom:.2rem}
+.site-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}.site-heading h1{margin:0}.site-dialog fieldset{border:0;margin:0;padding:0;display:grid;gap:.9rem}.site-dialog label{display:grid;gap:.3rem}.site-dialog textarea{min-height:4rem;resize:vertical;font:inherit}.site-dialog fieldset button{justify-self:start}.site-dialog form{margin-top:1rem}.site-success{text-align:center;padding:1rem}.site-success span{display:inline-grid;place-items:center;background:#e3efdb;color:#214c32;border-radius:50%;width:3rem;height:3rem;font-size:2rem}
