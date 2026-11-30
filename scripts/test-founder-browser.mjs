@@ -40,6 +40,22 @@ try {
       await menu.selectOption(key);
       await page.getByRole('heading',{name:label,exact:true}).waitFor();
     }
+    await page.getByRole('link',{name:'Open account demo'}).click();
+    await page.getByRole('button',{name:/Orchard Air/}).click();
+    await page.getByLabel('Account type').selectOption('Site owner');
+    await page.getByRole('button',{name:/Preview portal/}).click();
+    await page.getByLabel('Site name').fill('Demo campus');
+    await page.getByLabel('Address or city').fill('Houston');
+    await page.getByRole('button',{name:'Submit site'}).click();
+    await page.getByRole('button',{name:/Back to Customer Review/}).click();
+    await page.getByRole('button',{name:'Draft study'}).click();
+    await page.getByLabel('Findings or summary from your study').fill('Confirm utility capacity.');
+    await page.getByRole('button',{name:'Save draft'}).click();
+    await page.getByRole('button',{name:'Share study'}).click();
+    await page.getByRole('button',{name:/Preview portal/}).click();
+    await page.getByRole('button',{name:'Studies',exact:true}).click();
+    await page.getByRole('heading',{name:'Demo campus · Capacity study'}).waitFor();
+    await menu.selectOption('customers');
     await page.getByRole('link',{name:'View as customer'}).click();
     await page.getByText('Read-only preview',{exact:true}).waitFor();
     await page.getByRole('link',{name:'Site Owners',exact:true}).click();
