@@ -221,7 +221,7 @@ export const portal = mutation({
       throw Error("Verified membership required");
     if (a.op === "view") {
       const page = clean(i.page,100);
-      if (!["What is Nook","For Site Owners","Assess Your Site","Need compute?","Site Owners","Want compute?","Sites","Studies",p.company].includes(page))
+      if (!["What is Nook","For Site Owners","Assess Your Site","Need compute?","Site Owners","Want compute?","One Compute","Sites","Studies",p.company].includes(page))
         throw Error("Unknown page");
       await log(db,p._id,"Viewed page",page);
       return true;

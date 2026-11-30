@@ -138,14 +138,16 @@ function overview(panel, openAssessment) {
     window.scrollTo(0, 0);
   };
 }
-function owners(panel, openAssessment) {
-  panel.className = "owner-guide";
+function owners(panel) {
+  panel.className = "limestone-guide";
   panel.append(document.querySelector("#owner-guide").content.cloneNode(true));
-  for (const action of panel.querySelectorAll("[data-assess]")) action.onclick = openAssessment;
+  const dialog = panel.querySelector(".owner-assessment");
+  for (const action of panel.querySelectorAll("[data-assess]")) action.onclick = () => dialog.showModal();
+  dialog.querySelector("button").onclick = () => dialog.close();
 }
 
 function compute(panel) {
-  panel.className = "compute-guide";
+  panel.className = "limestone-guide";
   panel.append(document.querySelector("#compute-guide").content.cloneNode(true));
 }
 
@@ -716,8 +718,8 @@ function viewerHome({company:org, member, previewRows, submissions, accountType}
   }
   const tabs = [
     {key:"what-is-nook",label:"What is Nook", nav, show:p=>overview(p,()=>{links.get("site-owners").click(); showAssessment();})},
-    {key:"site-owners",label:"Site Owners", nav, show:p=>owners(p,showAssessment)},
-    {key:"want-compute",label:"Want compute?",nav,show:compute},
+    {key:"site-owners",label:"Site Owners", nav, show:owners},
+    {key:"want-compute",label:"One Compute",nav,show:compute},
   ];
   if (org) {
     const group = el("span",null,"sage-group");
