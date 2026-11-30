@@ -30,6 +30,12 @@ try {
       if(url.pathname.startsWith('/api/')){
         const op=url.pathname.split('/').pop();
         ops.push(op);
+        if(op==='assessment'){
+          const body=await new Response(req.postDataBuffer(),{headers:{'content-type':req.headers()['content-type']}}).formData();
+          assert.equal(body.get('site'),'Harbor Cold Storage');
+          assert.equal(body.get('interval').name,'meter.csv');
+          return route.fulfill({json:{reference:'test-reference'}});
+        }
         const payload=req.postDataJSON();
         if (op==='saveAccount') Object.assign(fixture.companyProfiles.find(p=>p.name===payload.name),{status:payload.status,accountType:payload.accountType});
         if (op==='saveUser') fixture.people[0].company=payload.company;
@@ -90,14 +96,9 @@ try {
     await page.getByRole('button',{name:'With Nook',exact:true}).click();
     assert.equal(await page.locator('[data-key]:visible').count(),2);
     await page.getByRole('button',{name:/Assess your site/}).first().click();
-    const siteName = page.getByLabel('Site name',{exact:true});
-    assert.ok(await siteName.evaluate(field => field === document.activeElement));
-    await siteName.fill('Test warehouse');
-    await page.getByLabel('Location',{exact:true}).fill('Boston, MA');
-    await page.getByRole('button',{name:/Review site details/}).click();
-    await page.getByRole('button',{name:/Continue to full assessment/}).click();
-    assert.equal(await page.getByLabel('Address or coordinates').inputValue(),'Boston, MA');
-    assert.ok(await page.getByRole('button',{name:'Submit site',exact:true}).isDisabled());
+    assert.ok(await page.locator('#assessment-heading').evaluate(field=>field===document.activeElement));
+    await page.getByRole('button',{name:/Review assessment/}).click();
+    assert.ok(await page.getByRole('button',{name:'Submit assessment'}).isDisabled());
     await page.getByRole('link',{name:'Want compute?',exact:true}).click();
     const flexible = page.locator('.compute-benefits details').filter({hasText:'Flexible'});
     await flexible.locator('summary').click();
@@ -124,18 +125,18 @@ try {
     await page.getByRole('link',{name:'Want compute?',exact:true}).waitFor();
     assert.equal(await page.getByRole('group',{name:'Sky Harbour workspace'}).count(),0);
     await page.getByRole('link',{name:'Site Owners',exact:true}).click();
-    await page.getByLabel('Site name',{exact:true}).fill('Harbor Cold Storage');
-    await page.getByLabel('Location',{exact:true}).fill('Boston, MA');
-    await page.getByLabel('Site type',{exact:true}).selectOption('Cold storage');
-    await page.getByLabel('Electric utility',{exact:true}).fill('Example utility');
-    await page.getByLabel('Connection size, if known').fill('10 MW');
-    await page.getByRole('button',{name:/Review site details/}).click();
-    await page.getByRole('button',{name:/Continue to full assessment/}).click();
-    await page.locator('#site-form').waitFor();
-    assert.equal(await page.locator('#siteName').inputValue(),'Harbor Cold Storage');
-    assert.equal(await page.locator('#siteType').inputValue(),'Warehouse / logistics');
-    assert.match(await page.locator('#details').inputValue(),/Example utility/);
-    assert.match(await page.locator('#details').inputValue(),/10 MW/);
+    await page.getByRole('button',{name:'Your site',exact:true}).click();
+    assert.ok(await page.locator('#assessment-heading').evaluate(field=>field===document.activeElement));
+    await page.locator('#assessment-site').fill('Harbor Cold Storage');
+    await page.locator('#assessment-address').fill('Boston, MA');
+    await page.getByRole('button',{name:/Usage & expansion/}).click();
+    await page.locator('#assessment-interval').setInputFiles({name:'meter.csv',mimeType:'text/csv',buffer:Buffer.from('timestamp,load_kw')});
+    await page.getByRole('button',{name:/Zoning & permissions/}).click();
+    await page.locator('#assessment-email').fill('site@example.org');
+    await page.locator('#assessment-next').click();
+    await page.locator('[name=consent]').check();
+    await page.getByRole('button',{name:'Submit assessment'}).click();
+    await page.getByText('Assessment received',{exact:true}).waitFor();
     await page.goto(internal+'/portal');
     await page.getByRole('button',{name:'Continue with Google'}).waitFor();
     assert.deepEqual(errors,[]);

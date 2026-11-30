@@ -293,10 +293,10 @@ async function founderAssessments(panel) {
       if(report.scenarios.length){
         detail.append(el("h3","Illustrative project returns"));
         const usd=n=>n.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
-        detail.append(table(detail,["Scenario","IT kW","Capital","Annual revenue","Annual cash flow","Annual cash ROI"],report.scenarios.map(s=>[
+        table(detail,["Scenario","IT kW","Capital","Annual revenue","Annual cash flow","Annual cash ROI"],report.scenarios.map(s=>[
           s.name,Math.round(s.itKW).toLocaleString(),s.finance?usd(s.finance.investment):"—",s.finance?usd(s.finance.revenue):"—",
           s.finance?usd(s.finance.contribution):"—",s.finance?.cashReturn!=null?(100*s.finance.cashReturn).toFixed(1)+"%":"—"
-        ]))||document.createTextNode(""));
+        ]));
       }
       const inputs=el("details");
       inputs.append(el("summary","Model inputs and assumptions"),el("pre",JSON.stringify({version:report.version,inputs:report.inputs,assumptions:report.assumptions},null,2)));
