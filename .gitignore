@@ -54,3 +54,6 @@ yarn-error.log*
 
 /public/internal-studies/
 /public/nook-studies/gpu-economics.js
+
+/public/nook-studies/model.mjs
+/public/nook-studies/site-scenarios.mjs

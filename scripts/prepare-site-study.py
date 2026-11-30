@@ -39,14 +39,20 @@ with tempfile.TemporaryDirectory() as temp:
     two=work/'skyharbour-two-sites'
     stewart=work/'skyharbour'
     portfolio=subprocess.check_output(['node','scripts/sky-portfolio.mjs'],cwd=root,text=True).strip()
+    preview_data=portfolio
+    compact=json.loads(portfolio)
+    del compact['traces']
+    portfolio=json.dumps(compact,separators=(',',':'))
     (work/'portfolio-pue-1.30.json').write_text(portfolio)
     page=(root/'src/portal/sky-study.html').read_text().replace('PORTFOLIO_JSON',portfolio.replace('<',r'\u003c'))
     page=page.replace('HANGAR_RESEARCH',document(two/'research-and-method.md')).replace('STEWART_RESEARCH',document(stewart/'research.md'))
     (target/'case.txt').write_text(page)
-    preview=(root/'src/portal/study-preview.html').read_text().replace('PORTFOLIO_JSON',portfolio.replace('<',r'\u003c'))
+    preview=(root/'src/portal/study-preview.html').read_text().replace('PORTFOLIO_JSON',preview_data.replace('<',r'\u003c'))
     (target/'preview.txt').write_text(preview)
     engine=root/'src/capacity/gpu-economics.mjs'
     (root/'public/nook-studies/gpu-economics.js').write_bytes(engine.read_bytes())
+    for module in ['model','site-scenarios']:
+        (root/'public/nook-studies'/(module+'.mjs')).write_bytes((root/'src/capacity'/(module+'.mjs')).read_bytes())
     with zipfile.ZipFile(target/'models.zip','w',zipfile.ZIP_DEFLATED) as z:
         for f in sorted(work.rglob('*')):
             if f.is_file(): z.write(f,f.relative_to(work))
