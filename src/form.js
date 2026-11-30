@@ -1,4 +1,22 @@
 const form = document.querySelector('#site-form');
+// Carry the five starting details across the same-tab handoff from Site Owners.
+try {
+  const saved = sessionStorage.getItem('nook-site-assessment');
+  sessionStorage.removeItem('nook-site-assessment');
+  if (saved) {
+    const draft = JSON.parse(saved);
+    const types = {Warehouse: 'Warehouse / logistics', 'Cold storage': 'Warehouse / logistics',
+      Manufacturing: 'Manufacturing / industrial', Retail: 'Commercial property', 'Airport or hangar': 'Other', Other: 'Other'};
+    form.elements.siteName.value = draft.site || '';
+    form.elements.location.value = draft.location || '';
+    form.elements.siteType.value = types[draft.type] || '';
+    form.elements.details.value = [
+      draft.type && 'Site type: ' + draft.type,
+      draft.utility && 'Electric utility: ' + draft.utility,
+      draft.power && 'Connection size: ' + draft.power,
+    ].filter(Boolean).join('\n');
+  }
+} catch { /* Direct visits and private browsing can start with a blank form. */ }
 const steps = [...form.querySelectorAll('[data-step]')];
 const labels = [...form.querySelectorAll('[data-step-label]')];
 const next = document.querySelector('#next');

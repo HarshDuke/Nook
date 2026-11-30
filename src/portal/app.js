@@ -146,10 +146,44 @@ function overview(panel, openAssessment) {
 function owners(panel, openAssessment) {
   panel.className = "limestone-guide";
   panel.append(document.querySelector("#owner-guide").content.cloneNode(true));
-  const dialog = panel.querySelector(".owner-assessment");
-  for (const action of panel.querySelectorAll("[data-assess]")) action.onclick = () => dialog.showModal();
-  dialog.querySelector("button").onclick = () => dialog.close();
-  dialog.querySelector("[data-open-form]").onclick = () => { dialog.close(); openAssessment(); };
+  const comparison = panel.querySelector("#owner-sim");
+  const copy = {
+    caption: ["Existing industrial site", "Existing site + Nook modules"],
+    cash: ["—", "$ → $$"],
+    income: ["No Nook hosting revenue.", "More usable power can mean more hosting income."],
+    note: ["The space above the site load is spare capacity on the existing connection.",
+      "At the brief peak, compute can turn down. A charged battery can cover the spike and support the extra band, within its power and runtime limits."],
+    graphTitle: ["Site load alone below a 10 MW grid connection",
+      "Example site load with Nook capacity bands below a 10 MW grid limit"],
+  };
+  const switches = comparison.querySelectorAll("[data-mode]");
+  for (const control of switches) {
+    control.onclick = () => {
+      const enabled = control.dataset.mode === "on";
+      comparison.classList.toggle("so-off", !enabled);
+      for (const option of switches) option.setAttribute("aria-pressed", String(option === control));
+      for (const key of comparison.querySelectorAll("[data-key]")) key.hidden = !enabled;
+      for (const [id, states] of Object.entries(copy)) {
+        comparison.querySelector("#owner-" + id).textContent = states[Number(enabled)];
+      }
+      comparison.querySelector(".so-campus").setAttribute("aria-label", copy.caption[Number(enabled)]);
+    };
+  }
+
+  const intake = panel.querySelector(".so-form");
+  const review = intake.querySelector(".so-review");
+  for (const action of panel.querySelectorAll("[data-assess]")) {
+    action.onclick = () => intake.elements.site.focus();
+  }
+  intake.oninput = () => { review.hidden = true; };
+  intake.onsubmit = event => {
+    event.preventDefault();
+    const values = [...new FormData(intake).values()].filter(Boolean);
+    review.hidden = false;
+    review.querySelector("p").textContent = values.join(" · ");
+    review.querySelector("button").focus();
+  };
+  review.querySelector("button").onclick = () => openAssessment(Object.fromEntries(new FormData(intake)));
 }
 
 function compute(panel) {
@@ -157,9 +191,9 @@ function compute(panel) {
   panel.append(document.querySelector("#compute-guide").content.cloneNode(true));
 }
 
-async function assess(p, preview = false, submissions = []) {
+async function assess(p, preview = false, submissions = [], draft = {}) {
   p.append(el("h1", "Assess Your Site"));
-  form(
+  const assessment = form(
     p,
     [
       ["site", "Site name", true],
@@ -181,6 +215,11 @@ async function assess(p, preview = false, submissions = []) {
       p.prepend(el("p", "Site submitted."));
     },
   );
+  const defaults = {site: draft.site, address: draft.location, utility: draft.utility,
+    connection: draft.power, notes: draft.type && "Site type: " + draft.type};
+  for (const [field, value] of Object.entries(defaults)) {
+    if (value) assessment.elements[field].value = value;
+  }
   if (preview) {
     p.querySelectorAll("input, button, select").forEach(field => field.disabled = true);
   }
@@ -737,8 +776,15 @@ function viewerHome({company:org, member, previewRows, submissions, identity}) {
   header.append(nav);
   const preview = Array.isArray(previewRows);
   let links;
-  function showAssessment() {
-    if (!member && !preview) return location.assign("/submit-site");
+  function showAssessment(draft = {}) {
+    if (!member && !preview) {
+      if (draft.site) {
+        try {
+          sessionStorage.setItem("nook-site-assessment", JSON.stringify(draft));
+        } catch { /* The full form also works when browser storage is unavailable. */ }
+      }
+      return location.assign("/submit-site");
+    }
     const panel = el("section",null,"panel workspace-page");
     root.replaceChildren(panel);
     if (!member && preview) {
@@ -747,7 +793,7 @@ function viewerHome({company:org, member, previewRows, submissions, identity}) {
       panel.querySelector("form").onsubmit = event => event.preventDefault();
       return;
     }
-    assess(panel,preview,submissions).catch(e=>message(panel,e.message));
+    assess(panel,preview,submissions,draft).catch(e=>message(panel,e.message));
     window.scrollTo(0,0);
   }
   const tabs = [
