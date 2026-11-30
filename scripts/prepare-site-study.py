@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as temp:
     (target/'sites.json').write_text(json.dumps(compact['sites']))
     del compact['traces']
     portfolio=json.dumps(compact,separators=(',',':'))
-    (work/'portfolio-pue-1.30.json').write_text(portfolio)
+    (work/'portfolio-pue-1.25.json').write_text(portfolio)
     page=(root/'src/portal/sky-study.html').read_text().replace('PORTFOLIO_JSON',portfolio.replace('<',r'\u003c'))
     page=page.replace('HANGAR_RESEARCH',document(two/'research-and-method.md')).replace('STEWART_RESEARCH',document(stewart/'research.md'))
     (target/'case.txt').write_text(page)

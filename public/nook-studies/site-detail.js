@@ -1,3 +1,4 @@
+import {openEnergyHistory} from './energy-history.js';
 import {gpuEconomics} from './gpu-economics.js';
 const {sites,profiles,parameters,traces}=JSON.parse(document.querySelector('#data').textContent);
 const $=id=>document.getElementById(id);
@@ -92,8 +93,28 @@ function calculate(){
   const vals=steps.flatMap(a=>[0,a[0],a[0]+a[1],a[0]+a[1]+a[2],a[4]]);
   $('charts').replaceChildren(comparison(steps,[names[0],names[1]+' · '+lowPct+'%',names[2]+' · '+highPct+'%'],Math.min(...vals),Math.max(...vals)));
   const i=selected,s=all[i],r=results[i];
-  panel('power',mw(s.facility)+' facility',[['Load profile',site.code===site.profile?'Campus-specific synthetic load':'Sugar Land synthetic load'],['Connection / maximum site usage',service+' MW / '+peak+' MW'],['Reserve on remaining headroom','5%'],['Battery power / nameplate energy',mw(s.battery)+' / '+(s.energy/1000).toFixed(2)+' MWh'],['Fully served modeled days',(365-s.badDays)+' / 365']]);
-  panel('fleet',r.systems+' racks · '+r.gpus.toLocaleString()+' GPUs',[['IT capacity at PUE 1.30',mw(s.it)],['External networking and storage','10% of IT power'],['GB200 NVL72 planning estimate','120 kW · 72 GPUs/rack']]);
+  panel('power',mw(s.facility)+' facility',[['Connection / maximum site usage',service+' MW / '+peak+' MW'],['Reserve on remaining headroom','5%'],['Battery power / nameplate energy',mw(s.battery)+' / '+(s.energy/1000).toFixed(2)+' MWh'],['Fully served modeled days',(365-s.badDays)+' / 365']]);
+  const history=elem('button','Click here to see your current energy consumption');
+  history.className='history-link';history.onclick=()=>openEnergyHistory($('historyDialog'),site,trace);
+  const minimum=elem('p','Minimum site potential · '+mw(all[0].facility)+' ('+parameters.margin+'% buffer for megawatt headroom)');
+  minimum.className='site-minimum';$('powerRows').prepend(history);$('powerRows').append(minimum);
+  const gpuKW=s.it*.9;
+  panel('fleet',r.systems+' clusters',[]);
+  const slot=$('fleetRows');
+  function powerBar(label,kW){
+    const row=elem('div','');row.className='capacity-step';
+    const track=elem('div',''),bar=elem('i','');bar.style.width=(s.facility?kW/s.facility*100:0)+'%';
+    track.append(bar);row.append(elem('span',label),track,elem('b',mw(kW)));slot.append(row);
+  }
+  function factor(label,value){
+    const row=elem('div','');row.className='line';row.append(elem('span',label),elem('b',value));slot.append(row);
+  }
+  powerBar('Energy headroom',s.facility);
+  factor('PUE (total energy used / energy available for compute)',parameters.pue.toFixed(2));
+  powerBar('Compute power available',s.it);
+  factor('External networking and storage','10%');
+  powerBar('GPU capacity available',gpuKW);
+  factor('Clusters (120 kW · 72 GPUs each)',r.systems.toLocaleString());
   panel('revenue',million(r.revenue)+' / year',[['Rental rate per GPU-hour',n('rate').toLocaleString('en-US',{style:'currency',currency:'USD'})],['Billable utilization',n('util')+'%'],['Annual billed GPU-hours',Math.round(r.billedGPUHours).toLocaleString()]]);
   panel('cost',million(r.cashCost)+' / year operating',[['Electricity incl. demand',dollars(r.electricity)],['Other annual operating costs',dollars(r.cashCost-r.electricity)],['Facility and battery investment',dollars(s.capex)],['GPU rack hardware investment',dollars(r.hardwareCost)],['GPU depreciation · 4 years, straight line',dollars(r.depreciation)]]);
   const pct=x=>x===null?'—':(100*x).toFixed(1)+'%';

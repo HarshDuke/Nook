@@ -2,7 +2,7 @@ import {generateSite} from '../examples/skyharbour-two-sites/generate.mjs';
 import {generateSkyHarbour, PARAMETERS} from '../examples/skyharbour/generate.mjs';
 import {siteScenarios} from '../src/capacity/site-scenarios.mjs';
 
-const parameters = {...PARAMETERS, pue:1.3};
+const parameters = {...PARAMETERS, pue:1.25};
 const profiles = {}, traces = {};
 for (const code of ['SGR','BNA','SWF']) {
   const sample = code === 'SWF' ? generateSkyHarbour('electrified') : generateSite(code.toLowerCase());
