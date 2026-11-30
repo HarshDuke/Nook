@@ -22,8 +22,16 @@ export const accept = mutation({
   handler:async (ctx,{requestId,digest,answers,files})=>{
     const prior=await ctx.db.query('assessments').withIndex('request',q=>q.eq('requestId',requestId)).unique();
     if(prior) {
+      const sameAnswers=Object.keys(answers).length===Object.keys(prior.answers).length &&
+        Object.keys(answers).every(key=>prior.answers[key]===answers[key]);
+      let sameFiles=prior.files.length===files.length;
+      for(let i=0;sameFiles && i<files.length;i++){
+        const f=files[i], old=prior.files[i];
+        const [current,stored]=await Promise.all([ctx.db.system.get(f.blob),ctx.db.system.get(old.blob)]);
+        sameFiles=f.kind===old.kind && f.name===old.name && current?.sha256===stored?.sha256;
+      }
       for(const f of files) await ctx.storage.delete(f.blob);
-      return {reference:prior._id};
+      return sameAnswers && sameFiles ? {reference:prior._id} : {conflict:true};
     }
     const identity=await context(ctx.db,digest);
     const person=identity?.session.verified && identity.person.status==='approved' && !identity.session.founderEmail ? identity.person._id : null;

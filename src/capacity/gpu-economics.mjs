@@ -1,10 +1,11 @@
 // Input scenario is one result from the existing chronological capacity model.
 // Annual amounts are USD. Power is kW, energy is kWh.
 export function gpuEconomics(scenario, assumptions) {
-  const {it, facility, energyKWh, demandKWMonths, unmetKWh, capex} = scenario;
+  const {annualHours=8760, it, facility, energyKWh, demandKWMonths, unmetKWh, capex} = scenario;
   const {pue, systemKW, gpusPerSystem, externalITShare, utilization, availability,
     gpuHourRate, installedSystemPrice, lifeYears, residualShare, electricityRate,
     demandRate, annualOperatingCosts} = assumptions;
+  if (![8760,8784].includes(annualHours)) throw Error("Annual GPU economics requires a full year.");
   const nonnegative = [it, facility, energyKWh, demandKWMonths, unmetKWh, capex,
     gpuHourRate, installedSystemPrice, electricityRate, demandRate];
   if (!annualOperatingCosts || typeof annualOperatingCosts !== 'object' || Array.isArray(annualOperatingCosts)) throw Error('Provide annual operating costs by category.');
@@ -17,9 +18,9 @@ export function gpuEconomics(scenario, assumptions) {
   const gpus=systems*gpusPerSystem;
   // Proportional curtailment approximates partial IT load shedding. Availability
   // describes additional hardware/service outages, excluding modeled shortfalls.
-  const servedShare=facility ? 1-unmetKWh/(facility*8760) : 0;
+  const servedShare=facility ? 1-unmetKWh/(facility*annualHours) : 0;
   if (servedShare<0) throw Error('Unmet energy exceeds annual demand.');
-  const availableGPUHours=gpus*8760*servedShare*availability;
+  const availableGPUHours=gpus*annualHours*servedShare*availability;
   const billedGPUHours=availableGPUHours*utilization;
   const revenue=billedGPUHours*gpuHourRate;
   const electricity=energyKWh*electricityRate+demandKWMonths*demandRate;

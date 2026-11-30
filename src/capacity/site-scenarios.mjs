@@ -5,7 +5,7 @@ export function siteScenarios(data,parameters){
     // The unbuffered baseline must fit every interval of the year.
     const facility = i ? s.facility : minRaw * (1 - parameters.margin / 100);
     const it = facility / parameters.pue;
-    return {facility, it, battery:s.power, energy:s.energy, capex:it*parameters.dcCapex+s.battCapex+parameters.enabling,
+    return {annualHours:hours, facility, it, battery:s.power, energy:s.energy, capex:it*parameters.dcCapex+s.battCapex+parameters.enabling,
       energyKWh:i ? s.energyExtra : facility*hours,
       demandKWMonths:i ? s.demandIncrement : facility*12,
       otherOpex:it*parameters.opex+parameters.lease+s.battCapex*parameters.battOM/100,

@@ -41,6 +41,9 @@ export async function acceptAssessment(ctx,request,digest){
     for(const f of files) await ctx.storage.delete(f.blob);
     return json({error:'Upload interrupted. Please retry.'},503);
   }
-  try {return json(await ctx.runMutation(ref('accept'),{requestId,digest,answers,files}),201);}
+  try {
+    const result=await ctx.runMutation(ref('accept'),{requestId,digest,answers,files});
+    return result.conflict ? json({error:'This reference already belongs to a different submission. Reload before sending a new assessment.'},409) : json(result,201);
+  }
   catch(e){for(const f of files) await ctx.storage.delete(f.blob); throw e;}
 }
