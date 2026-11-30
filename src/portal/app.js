@@ -182,7 +182,7 @@ async function assess(p, preview = false, submissions = []) {
       el("p", row.site + " · " + row.address + " · " + date(row._creationTime)),
     );
 }
-function showSkyCampus(panel,page) {
+function showSkyCampus(panel,page,name) {
   const options=Array.from(document.querySelector("#sky-campuses").content.querySelectorAll("option"));
   const url=new URL(location.href);
   const selected=options.find(o=>o.value===url.searchParams.get("campus")) || options[0];
@@ -219,17 +219,17 @@ function showSkyCampus(panel,page) {
     item.dataset.code=option.value;
     picker.append(item);
   }
-  panel.append(el("h1","Sky Harbour sites"),picker,detail);
+  panel.append(el("h1",name+" sites"),picker,detail);
   select(selected);
 }
 async function company(p, name, page, previewRows) {
-  if (name === "Sky Harbour") {
+  if (studySource(name) === "Sky Harbour") {
     const reports=previewRows ?? await api("sites");
     const shared=["Sugar Land Regional Airport","Nashville International Airport"].every(site=>reports.some(r=>r.site===site));
     if (!shared) {
       p.append(el("p","The portfolio study has not been shared."));
     } else {
-      showSkyCampus(p,page);
+      showSkyCampus(p,page,name);
     }
     return;
   }
@@ -269,51 +269,90 @@ async function company(p, name, page, previewRows) {
     );
   }
 }
-async function customers(panel) {
-  const data = await api("dashboard");
-  panel.append(el("h1", "Customer Review"), el("p", "Review each customer’s access and shared studies."));
-  const viewers = data.people.filter(person => person.role === "viewer");
-  const companies = [...new Set([...viewers, ...data.reports].map(row => row.company).filter(Boolean))].sort();
-  const grid = el("div", null, "review-grid");
-  const heading = el("div", null, "review-line review-heading");
-  for (const title of ["Customer", "Members", "Shared studies", "Preview"]) heading.append(el("strong", title));
-  grid.append(heading);
-  panel.append(grid);
-  const detail = el("div", null, "review-detail");
-  panel.append(detail);
-  function selectCompany(name) {
-    detail.replaceChildren();
-    const members = viewers.filter(p => p.company === name);
-    const reports = data.reports.filter(r => r.company === name);
-    for (const [title, entries] of [
-      ["Studies", reports.map(r => r.site + " · " + (r.shared ? "Shared" : "Draft"))],
-      ["Members", members.map(p => (p.name || p.email) + " · " + p.status)],
-      ["Site submissions", data.submissions.filter(s => members.some(p => p._id === s.person)).map(s => s.site + " · " + s.address)]
-    ]) {
-      const section = el("section");
-      section.append(el("h3", title));
-      for (const item of entries.length ? entries : ["None yet"]) section.append(el("p", item));
-      detail.append(section);
-    }
-    for (const item of grid.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item.textContent === name));
-    detail.setAttribute("aria-label", name + " details");
+function studySource(name) {
+  return name === "Sky Harbour Copy" ? "Sky Harbour" : name;
+}
+function accountDirectory(data) {
+  const profiles = new Map((data.companyProfiles || []).map(profile => [profile.name,profile]));
+  for (const row of [...data.people,...data.reports]) {
+    if (row.company && !profiles.has(row.company)) profiles.set(row.company,{name:row.company,accountType:"General"});
   }
-  for (const name of companies) {
-    const row = el("div", null, "review-line");
-    const preview = el("a", "View as customer →", "preview-action");
-    preview.href = "/portal?preview=" + encodeURIComponent(name);
-    row.append(button(name, () => selectCompany(name)),
-      el("span", viewers.filter(p => p.company === name && p.status === "approved").length),
-      el("span", data.reports.filter(r => r.company === name && r.shared).length), preview);
+  return [...profiles.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+function selection(values,current) {
+  const select = el("select");
+  for (const value of values) select.append(new Option(value,value));
+  select.value = current;
+  return select;
+}
+async function accounts(panel, selected = "") {
+  const data = await api("dashboard");
+  const profiles = accountDirectory(data);
+  const viewers = data.people.filter(person => person.role === "viewer");
+  panel.replaceChildren(el("h1","Accounts"));
+  const grid = el("div",null,"review-grid accounts-grid");
+  const heading = el("div",null,"review-line review-heading");
+  for (const title of ["Account","Type","Status","Members","Shared studies","Portal"]) heading.append(el("strong",title));
+  grid.append(heading);
+  const detail = el("section",null,"account-detail");
+  detail.hidden = true;
+  panel.append(grid,detail);
+  function open(profile) {
+    const {name,accountType,status = "Active"} = profile;
+    detail.hidden = false;
+    detail.replaceChildren(el("h2",name));
+    if (studySource(name) !== name) detail.append(el("p","Sites and shared studies mirror "+studySource(name)+"."));
+    const settings = el("div",null,"account-settings");
+    const type = selection(["General","Customer","Site"],accountType);
+    const stage = selection(["Prospect","Active","On hold","Archived"],status);
+    for (const [title,input] of [["Account type",type],["Account status",stage]]) {
+      const label = el("label",title); label.append(input); settings.append(label);
+    }
+    settings.append(button("Save account",async()=>{
+      await api("saveAccount",{name,accountType:type.value,status:stage.value,previousType:accountType,previousStatus:status});
+      await accounts(panel,name);
+      const confirmation=el("p","Account saved."); confirmation.setAttribute("role","status");
+      panel.querySelector(".account-settings").after(confirmation);
+    }));
+    detail.append(settings,el("small","Status tracks the relationship. Manage individual access in Users."));
+    const members = viewers.filter(p=>p.company===name);
+    const reports = data.reports.filter(r=>r.company===studySource(name) && (name===studySource(name) || r.shared));
+    const sections = el("div",null,"review-detail");
+    for (const [title,entries] of [
+      ["Members",members.map(p=>(p.name || p.email)+" · "+p.status)],
+      ["Studies",reports.map(r=>r.site+" · "+(r.shared ? "Shared" : "Draft"))],
+      ["Site submissions",data.submissions.filter(s=>members.some(p=>p._id===s.person)).map(s=>s.site+" · "+s.address)]
+    ]) {
+      const section=el("section"); section.append(el("h3",title));
+      for (const entry of entries.length ? entries : ["None yet"]) section.append(el("p",entry));
+      sections.append(section);
+    }
+    detail.append(sections);
+    for (const b of grid.querySelectorAll("button")) b.setAttribute("aria-expanded",String(b.textContent===name));
+  }
+  for (const profile of profiles) {
+    const name=profile.name;
+    const row=el("div",null,"review-line");
+    const link=el("a","Open portal →","preview-action");
+    link.href="/portal?preview="+encodeURIComponent(name);
+    link.setAttribute("aria-label","Open "+name+" portal");
+    const trigger=button(name,()=>open(profile));
+    trigger.setAttribute("aria-expanded","false");
+    row.append(trigger,el("span",profile.accountType),el("span",profile.status || "Active"),
+      el("span",viewers.filter(p=>p.company===name && p.status==="approved").length),
+      el("span",data.reports.filter(r=>r.company===studySource(name) && r.shared).length),link);
     grid.append(row);
   }
-  if (companies.length) selectCompany(companies[0]);
-  else grid.append(el("p", "Customers appear here when a member or study is assigned to a company."));
-  const intake = el("a", "Review public site submissions →");
-  intake.href = "/intake";
-  const changes = el("a","Review site change requests →");
-  changes.href="/site-files/change-requests";
-  panel.append(intake, el("br"), changes);
+  const current=profiles.find(p=>p.name===selected);
+  if (current) open(current);
+  const add = el("details"); add.append(el("summary","Add account"));
+  form(add,[["name","Account name",true],["accountType","Account type",true,["General","Customer","Site"]],
+    ["status","Account status",true,["Prospect","Active","On hold","Archived"]]],"Create account",async values=>{
+      await api("saveAccount",{...values,create:true}); await accounts(panel,values.name.trim());
+  });
+  const intake=el("a","Review public site submissions →"); intake.href="/intake";
+  const changes=el("a","Review site change requests →"); changes.href="/site-files/change-requests";
+  panel.append(add,intake,el("br"),changes);
 }
 async function admin(p, query = "") {
   const d = await api("dashboard");
@@ -325,9 +364,9 @@ async function admin(p, query = "") {
   search.setAttribute("aria-label", "Search users");
   search.className = "user-search";
   const refresh = () => admin(p, search.value);
-  const profiles = new Map((d.companyProfiles || []).map(c=>[c.name,c.accountType]));
-  const companies = [...new Set([...profiles.keys(), ...d.people.map(x=>x.company), ...d.reports.map(x=>x.company)].filter(Boolean))].sort();
-  const defaultType = company => profiles.get(company) || (company==="Sky Harbour" ? "Site" : "General");
+  const profiles = accountDirectory(d);
+  const companies = profiles.map(p=>p.name);
+  const defaultType = company => profiles.find(p=>p.name===company)?.accountType || "General";
   const typeOf = person => person.company ? defaultType(person.company) : person.accountType || "General";
   const directory = el("div",null,"users-directory");
   const invite = el("details");
@@ -339,7 +378,7 @@ async function admin(p, query = "") {
     invite,
     [
       ["email", "Invite email", true],
-      ["company", "Company name (leave blank for general access)"],
+      ["company", "Account", false, ["",...companies]],
     ],
     "Create invitation",
     async (data) => {
@@ -372,7 +411,7 @@ async function admin(p, query = "") {
     const facts = el("dl", null, "user-facts");
     for (const [key,value] of [
       ["Primary login",person.email || "Personal code"],["Role",person.role === "admin" ? "Administrator" : "User"],
-      ["Status",person.status],["Company",person.company || "—"],["Type",typeOf(person)],["Sign-ins",person.logins],
+      ["Status",person.status],["Account",person.company || "—"],["Type",typeOf(person)],["Sign-ins",person.logins],
       ["Last login",date(person.lastLogin)],["Last active",date(person.lastActive)]
     ]) facts.append(el("dt",key),el("dd",value));
     row.append(heading,facts);
@@ -417,27 +456,25 @@ async function admin(p, query = "") {
     }
     if (person.description) row.append(el("p", person.description));
     if (person.role !== "admin") {
-      const company = el("input");
-      const options = el("datalist");
-      options.id = "user-company-options";
-      company.setAttribute("list",options.id);
-      company.maxLength=100;
-      company.value=person.company || "";
-      for (const value of companies) options.append(new Option(value,value));
-      const type = el("select");
-      for (const value of ["General","Customer","Site"]) type.append(new Option(value,value));
-      type.value=typeOf(person);
-      const canonical = () => companies.find(c=>c.toLowerCase()===company.value.trim().toLowerCase()) || company.value.trim();
-      company.onchange=()=>{type.value=canonical()?defaultType(canonical()):person.accountType || "General";};
+      const company = selection(companies,person.company);
+      company.prepend(new Option("No account",""));
+      company.value = person.company || "";
+      const type = selection(["General","Customer","Site"],typeOf(person));
+      function updateType() {
+        type.disabled = Boolean(company.value);
+        type.value = company.value ? defaultType(company.value) : person.accountType || "General";
+      }
+      company.onchange = updateType;
+      updateType();
       const status = el("select");
       const statuses = new Set([person.status,"approved",...(person.status==="pending"?["declined"]:person.status==="approved"?["revoked"]:[])]);
       for (const value of statuses) status.append(new Option(value[0].toUpperCase()+value.slice(1),value));
-      for (const [title,control] of [["Company",company],["Type",type],["Status",status]]) {
+      for (const [title,control] of [["Account",company],["Type",type],["Status",status]]) {
         control.setAttribute("aria-label",title);
         const field=el("label",title); field.append(control); row.append(field);
       }
-      row.append(options,el("small","Company type applies to everyone assigned to that company."),button("Save changes",async()=>{
-        await api("saveUser",{personId:person._id,expectedStatus:person.status,company:canonical(),accountType:type.value,status:status.value});
+      row.append(el("small","Edit a shared account’s type in Accounts."),button("Save changes",async()=>{
+        await api("saveUser",{personId:person._id,expectedStatus:person.status,company:company.value,accountType:company.value ? undefined : type.value,status:status.value});
         dialog.close(); await refresh();
       }));
     }
@@ -652,21 +689,22 @@ function viewerHome({company:org, member, previewRows, submissions, accountType}
 async function viewAs(panel) {
   const data = await api("dashboard");
   panel.append(el("h1","View as"),el("p","Open a read-only workspace using your founder login."));
-  const companies = [...new Set([...data.people,...data.reports].map(r=>r.company).filter(Boolean))].sort();
+  const profiles = accountDirectory(data);
+  const companies = profiles.map(p=>p.name);
   const publicLink = el("a","Public visitor →","preview-row");
   publicLink.href="/portal?preview=&public";
   panel.append(publicLink);
   for (const org of ["",...companies]) {
     const row=el("a",null,"preview-row");
     row.href="/portal?preview="+encodeURIComponent(org);
-    row.append(el("strong",org || "General access"),el("span",org ? data.reports.filter(r=>r.company===org && r.shared).length+" shared reports" : "Public navigation"),el("span","Open preview →"));
+    row.append(el("strong",org || "General access"),el("span",org ? data.reports.filter(r=>r.company===studySource(org) && r.shared).length+" shared reports" : "Public navigation"),el("span","Open preview →"));
     panel.append(row);
   }
   const select=el("select");
   const label=el("label","Preview a person");
   label.append(select);
   for (const person of data.people.filter(p=>p.role==="viewer")) {
-    const option=el("option",[person.name || person.email,person.company || "",typeOf(person),person.status].join(" · "));
+    const option=el("option",[person.name || person.email,person.company || "",profiles.find(p=>p.name===person.company)?.accountType || person.accountType || "General",person.status].join(" · "));
     option.value=person._id;
     select.append(option);
   }
@@ -678,7 +716,7 @@ function founderHome() {
   const menu = el("select", null, "founder-menu");
   menu.setAttribute("aria-label", "Internal management section");
   const sections = new Map([
-    ["customers", ["Customer Review", customers]],
+    ["accounts", ["Accounts", accounts]],
     ["users", ["Users", admin]],
     ["view-as", ["View as", viewAs]],
     ["activity", ["Activity Log", activity]],
@@ -693,7 +731,7 @@ function founderHome() {
   header.append(menu, exit);
   async function render() {
     const key = location.hash.slice(1);
-    menu.value = sections.has(key) ? key : "customers";
+    menu.value = sections.has(key) ? key : "accounts";
     const panel = el("section", null, "panel workspace-page founder-page");
     root.replaceChildren(panel);
     try { await sections.get(menu.value)[1](panel); }
@@ -704,4 +742,5 @@ function founderHome() {
   render();
 }
 boot().catch(e=>message(root,e.message));
+
 

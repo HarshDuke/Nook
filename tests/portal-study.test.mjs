@@ -14,6 +14,8 @@ test('study files require verified membership and both shared reports', async t 
   assert.equal((await call('/site-files/models.zip')).status,403);
   reports.push({site:'Nashville International Airport'});
   assert.equal(await (await call('/site-files/models.zip')).text(),'study');
+  member.company='Sky Harbour Copy';
+  assert.equal(await (await call('/site-files/models.zip')).text(),'study');
   member.status='revoked';
   assert.equal((await call('/site-files/models.zip')).status,403);
 });

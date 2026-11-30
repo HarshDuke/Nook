@@ -4,7 +4,7 @@ const str = v.string(),
   num = v.number(),
   maybe = v.optional(str);
 export default defineSchema({
-  companyProfiles: defineTable({ name: str, accountType: str }).index("name", ["name"]),
+  companyProfiles: defineTable({ name: str, accountType: str, status: maybe, membershipsInitialized: v.optional(v.boolean()) }).index("name", ["name"]),
   people: defineTable({
     email: maybe,
     name: str,
@@ -73,4 +73,5 @@ export default defineSchema({
     notes: str,
   }).index("person", ["person"]),
 });
+
 

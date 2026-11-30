@@ -10,6 +10,7 @@ const env = {PORTAL_ORIGIN:app};
 const sample = {
   people:[{_id:'viewer',role:'viewer',status:'approved',name:'Sample owner',company:'Sky Harbour',logins:0}],
   reports:[{_id:'report',company:'Sky Harbour',shared:true,site:'Sugar Land',rows:[]}],
+  companyProfiles:['Sky Harbour','Sky Harbour Copy'].map(name=>({name,accountType:'Site',status:'Active'})),
   activity:[],aliases:[],submissions:[]
 };
 try {
@@ -17,6 +18,7 @@ try {
     const page = await browser.newPage({viewport:{width:mobile?390:1280,height:850}});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
+    const fixture=structuredClone(sample);
     let authenticated=true;
     const ops=[];
     await page.route('**/*',async route=>{
@@ -26,7 +28,10 @@ try {
       if(url.pathname.startsWith('/api/')){
         const op=url.pathname.split('/').pop();
         ops.push(op);
-        const data={me:authenticated?{admin:true,status:'approved',linked:true}:null,dashboard:sample,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
+        const payload=req.postDataJSON();
+        if (op==='saveAccount') Object.assign(fixture.companyProfiles.find(p=>p.name===payload.name),{status:payload.status,accountType:payload.accountType});
+        if (op==='saveUser') fixture.people[0].company=payload.company;
+        const data={saveAccount:true,saveUser:true,me:authenticated?{admin:true,status:'approved',linked:true}:null,dashboard:fixture,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
         return route.fulfill({status:data?200:403,contentType:'application/json',body:JSON.stringify(data||{})});
       }
       const res=await worker.fetch(new Request(url),env);
@@ -34,9 +39,9 @@ try {
     });
     await page.goto(internal+'/portal');
     const menu=page.getByRole('combobox',{name:'Internal management section'});
-    await page.getByRole('heading',{name:'Customer Review',exact:true}).waitFor();
-    assert.equal(await menu.inputValue(),'customers');
-    for(const [key,label] of [['users','Users'],['activity','Activity Log'],['view-as','View as'],['customers','Customer Review']]){
+    await page.getByRole('heading',{name:'Accounts',exact:true}).waitFor();
+    assert.equal(await menu.inputValue(),'accounts');
+    for(const [key,label] of [['users','Users'],['activity','Activity Log'],['view-as','View as'],['accounts','Accounts']]){
       await menu.selectOption(key);
       await page.getByRole('heading',{name:label,exact:true}).waitFor();
     }
@@ -45,9 +50,18 @@ try {
     for(const name of ['Name','Company','Type','Status']) await page.getByRole('columnheader',{name,exact:true}).waitFor();
     await page.getByRole('button',{name:'Sample owner',exact:true}).click();
     await page.getByRole('dialog').getByLabel('Type',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'Close',exact:true}).click();
-    await menu.selectOption('customers');
-    await page.getByRole('link',{name:'View as customer'}).click();
+    const account=page.getByRole('dialog').getByLabel('Account',{exact:true});
+    await account.selectOption('Sky Harbour Copy');
+    await page.getByRole('button',{name:'Save changes',exact:true}).click();
+    await page.getByRole('cell',{name:'Sky Harbour Copy',exact:true}).waitFor();
+    await menu.selectOption('accounts');
+    await page.getByRole('button',{name:'Sky Harbour Copy',exact:true}).click();
+    await page.getByLabel('Account status',{exact:true}).first().selectOption('On hold');
+    await page.getByRole('button',{name:'Save account',exact:true}).click();
+    await page.getByText('Account saved.',{exact:true}).waitFor();
+    assert.equal(fixture.companyProfiles[0].status,'Active');
+    assert.equal(fixture.companyProfiles[1].status,'On hold');
+    await page.getByRole('link',{name:'Open Sky Harbour portal',exact:true}).click();
     await page.getByText('Read-only preview',{exact:true}).waitFor();
     await page.getByRole('link',{name:'Site Owners',exact:true}).click();
     await page.getByRole('button',{name:/Assess your site/}).first().click();
@@ -68,4 +82,5 @@ try {
 } finally {
   await browser.close();
 }
+
 

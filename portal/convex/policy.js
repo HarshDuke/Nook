@@ -17,6 +17,9 @@ export const validSession = (session, person, now) =>
     session.epoch === person.epoch &&
     !["revoked", "declined"].includes(person.status),
   );
+export const original = "Sky Harbour";
+export const mirror = "Sky Harbour Copy";
+export const studySource = company => company === mirror ? original : company;
 export const canReadReport = (person, session, report) =>
   Boolean(
     person.status === "approved" &&
@@ -24,5 +27,6 @@ export const canReadReport = (person, session, report) =>
     report &&
     report.shared &&
     (canManage(person, session) ||
-      (person.company && person.company === report.company)),
+      (person.company && studySource(person.company) === report.company)),
   );
+

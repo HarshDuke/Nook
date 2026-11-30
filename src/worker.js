@@ -91,7 +91,7 @@ async function serveStudy(request, env, path) {
    return r.ok ? r.json() : null;
  }
  const me = await portal('me');
- if (!me?.linked || me.status !== 'approved' || (!me.admin && me.company !== 'Sky Harbour')) return json({error:'Report unavailable'},403);
+ if (!me?.linked || me.status !== 'approved' || (!me.admin && !['Sky Harbour','Sky Harbour Copy'].includes(me.company))) return json({error:'Report unavailable'},403);
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
  if(change || review){
@@ -109,7 +109,7 @@ async function serveStudy(request, env, path) {
      if(!catalog.ok)throw Error('Site catalog unavailable');
      const site=(await catalog.json()).find(s=>s.code===body.site);
      if(!site)return json({error:'Unknown campus'},400);
-     await env.DB.prepare('INSERT INTO site_change_requests (id,created_at,company,site,requester,note) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(body.id,Date.now(),'Sky Harbour',site.name,me.name,body.note.trim()).run();
+     await env.DB.prepare('INSERT INTO site_change_requests (id,created_at,company,site,requester,note) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(body.id,Date.now(),me.company,site.name,me.name,body.note.trim()).run();
      return json({saved:true});
    }catch{return json({error:'Site requests unavailable'},503)}
  }
@@ -170,4 +170,5 @@ export default {async fetch(request,env={}){
  else response=html(header('')+'<main class="privacy-content wrap" id="main"><h1>A little off the grid.</h1><p>We could not find that page.</p><a class="button dark" href="/">Back to Nook</a></main>'+footer(),'Page not found | Nook',false,404);
  if(request.method==='HEAD')return new Response(null,{status:response.status,headers:response.headers});return response;
 }};
+
 

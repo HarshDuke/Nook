@@ -150,4 +150,14 @@
 .portal-shell .users-directory td:first-child button{background:transparent;padding-left:0;font-weight:650;text-align:left}
 .users-directory .user-status{display:inline-block;margin-right:8px;text-transform:capitalize}
 
+.accounts-grid .review-line {grid-template-columns:minmax(150px,2fr) repeat(4,minmax(80px,1fr)) minmax(105px,1fr);min-width:700px}
+.accounts-grid button[aria-expanded=true] {text-decoration:underline;text-underline-offset:4px}
+.account-detail {margin:24px 0;padding:24px;border:1px solid #ced9ca;border-radius:10px;background:#fff}
+.account-detail h2 {margin-top:0}
+.account-settings {display:flex;align-items:end;flex-wrap:wrap;gap:16px;margin:18px 0 8px}
+.account-settings label {display:grid;gap:6px;min-width:150px}
+.account-settings select {padding:8px;border:1px solid #acbbad;border-radius:6px;background:white;color:inherit}
+.portal-shell .account-settings button {margin:0}
+.account-detail .review-detail {padding:16px 0 0;border:0;border-top:1px solid #dbe3d6;margin-bottom:0}
+.accounts-grid ~ details {margin:20px 0}
 .campus-address{margin-top:1rem;font-style:normal;line-height:1.45}.campus-address strong{display:block;margin-bottom:.2rem}

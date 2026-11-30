@@ -278,3 +278,40 @@ test("company type is shared while each user keeps their own approval status",as
   expect(await op("preview",{person:people[0]})).toMatchObject({status:"approved",accountType:"Customer"});
   await expect(op("approve",{personId:people[1],expectedStatus:"pending",company:"Example"})).rejects.toThrow();
 });
+
+
+test("pilot accounts mirror published studies and keep distinct settings and membership",async()=>{
+  const db=convexTest(schema,{...import.meta.glob("../convex/*.js"),"../convex/_generated/server.js":()=>import("convex/server")});
+  const call=(name,args)=>db.mutation(makeFunctionReference("store:"+name),args);
+  const op=(digest,op,input={})=>call("portal",{digest,internal:digest==="staff",op,input});
+  const sky="Sky Harbour", copy="Sky Harbour Copy";
+  const {tal,dubey,report}=await db.run(async({db})=>{
+    const add=(name,extra={})=>db.insert("people",{name,role:"viewer",status:"approved",epoch:1,logins:0,company:sky,...extra});
+    const tal=await add("Tal"), dubey=await add("Harsh Dubey");
+    await db.insert("loginCodes",{person:dubey,digest:"dubey-code"});
+    await add("Harshvardhan Sanghi",{email:"hvsanghi@gmail.com"});
+    await add("Harsh Dubey",{email:"unrelated@example.com",subject:"unrelated"});
+    const report=await db.insert("reports",{company:sky,site:"Nashville",version:"v1",summary:"",rows:[],shared:true});
+    return {tal,dubey,report};
+  });
+  await call("founderLogin",{email:"hvsanghi@gmail.com",subject:"staff",name:"Founder",fresh:"staff"});
+  await call("loginCode",{code:"dubey-code",fresh:"pilot"});
+  expect((await op("pilot","me")).company).toBe(copy);
+  const dashboard=await op("staff","dashboard");
+  expect(dashboard.people.filter(p=>p.company===copy)).toHaveLength(2);
+  expect(dashboard.people.find(p=>p._id===tal).company).toBe(sky);
+  expect(dashboard.people.find(p=>p.subject==="unrelated").company).toBe(sky);
+  expect(await op("pilot","sites")).toHaveLength(1);
+  expect((await op("pilot","report",{id:report})).site).toBe("Nashville");
+  await op("staff","share",{id:report,shared:false});
+  await expect(op("pilot","report",{id:report})).rejects.toThrow();
+  expect((await op("staff","preview",{company:copy})).reports).toEqual([]);
+  const update={name:copy,previousType:"Site",previousStatus:"Active",accountType:"Customer",status:"On hold"};
+  await expect(op("pilot","saveAccount",update)).rejects.toThrow();
+  await op("staff","saveAccount",update);
+  await expect(op("staff","saveAccount",update)).rejects.toThrow();
+  expect((await op("staff","dashboard")).companyProfiles.find(p=>p.name===sky)).toMatchObject({accountType:"Site",status:"Active"});
+  expect((await op("pilot","me")).accountType).toBe("Customer");
+  await op("staff","saveUser",{personId:dubey,expectedStatus:"approved",company:sky,status:"approved"});
+  expect((await op("staff","dashboard")).people.find(p=>p._id===dubey).company).toBe(sky);
+});
