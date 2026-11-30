@@ -107,7 +107,7 @@
 .assessment-layout nav [aria-current=step] { font-weight:650; }
 .assessment-layout nav [aria-current=step] i { background:#244536; color:white; }
 .assessment-layout .as-assess-pane { display:block; margin:0; padding:clamp(16px,3vw,38px); background:transparent; border:0; border-left:1px solid #bdcbb5; border-radius:0; }
-.assessment-layout label.assessment-picker { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:12px; margin-bottom:18px; border-bottom:1px solid #c0cdb6; }
+.assessment-layout .assessment-picker { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-bottom:12px; margin-bottom:18px; border-bottom:1px solid #c0cdb6; }
 .assessment-layout .assessment-picker select { width:auto; max-width:100%; }
 .assessment-layout [hidden] { display:none !important; }
 .assessment-layout .as-kicker { font:12px monospace; color:#526c50; }
