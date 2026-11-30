@@ -60,18 +60,24 @@ export function normalizeIntervals(exports) {
     modelStart:new Date(begin).toISOString(),load:selected.map(r=>r.value*(r.unit==='load_mw'?1000:r.unit==='load_kwh'?1/dt:1))};
 }
 
-export function evaluateSite(a, files, profile, issue) {
+export function evaluateSite(a, files, profile, issue, overrides={}) {
   const inputs=screenAnswers(a), gaps=[];
+  inputs.capacityKW=overrides.capacityKW??inputs.capacityKW;
+  inputs.futureKW=overrides.futureKW??inputs.futureKW;
+  inputs.headroomKW=[inputs.capacityKW,inputs.reportedPeakKW,inputs.futureKW].every(Number.isFinite)
+    ? inputs.capacityKW-inputs.reportedPeakKW-inputs.futureKW : null;
+  const equipment={...hardware,gpuHourRate:overrides.gpuHourRate??hardware.gpuHourRate,
+    utilization:(overrides.utilizationPct??(100*hardware.utilization))/100};
   if (inputs.capacityKW==null) gaps.push('Provide the utility import limit and its units.');
   if (inputs.futureKW==null) gaps.push('Confirm planned load growth, including coincident kW.');
   if (!['Service agreement','Utility-confirmed import limit'].includes(a.basis)||!files.includes('proof')) gaps.push('Verify the import limit against a utility document.');
   if (!a.meters||!a.space) gaps.push('Confirm the meter boundary and available space.');
   if (!a.isp||!a.fiber||a.fiber==='Unknown'||a.fiber==='No known fiber') gaps.push('Confirm a viable fiber connection.');
   if (!a.zone||a.allowed!=='Both permitted') gaps.push('Review zoning and required approvals.');
-  const energyRate=number(a.energyRate), demandRate=number(a.demandRate);
+  const energyRate=overrides.energyRate??number(a.energyRate), demandRate=overrides.demandRate??number(a.demandRate);
   if (energyRate===null||demandRate===null) gaps.push('Confirm electricity and demand rates for ROI.');
   if (!profile) gaps.push(issue || 'Annual interval data is needed for battery sizing and ROI.');
-  const result={version,inputs,gaps,scenarios:[],assumptions:{...defaults,hardware,annualLabor:250000,energyRate,demandRate}};
+  const result={version,inputs,gaps,scenarios:[],assumptions:{...defaults,hardware:equipment,annualLabor:250000,energyRate,demandRate}};
   if (!profile||inputs.capacityKW==null||inputs.futureKW==null) return result;
   const peak=profile.load.reduce((a,b)=>Math.max(a,b),0);
   Object.assign(inputs,{measuredPeakKW:peak,headroomKW:inputs.capacityKW-peak-inputs.futureKW,
@@ -85,7 +91,7 @@ export function evaluateSite(a, files, profile, issue) {
     const row={name:['No battery','Low battery','Moderate battery','High battery'][i],itKW:s.it,facilityKW:s.facility,
       batteryKW:s.battery,batteryKWh:s.energy,energyKWh:s.energyKWh,unmetKWh:s.unmetKWh};
     if (energyRate!==null && demandRate!==null) {
-      const finance=gpuEconomics(s,{...hardware,pue:p.pue,electricityRate:energyRate,demandRate,
+      const finance=gpuEconomics(s,{...equipment,pue:p.pue,electricityRate:energyRate,demandRate,
         annualOperatingCosts:{operations:s.otherOpex,labor:250000}});
       row.finance=finance;
     }

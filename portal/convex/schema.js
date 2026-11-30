@@ -7,7 +7,7 @@ export default defineSchema({
   assessments: defineTable({
     requestId:str, person:v.optional(v.id("people")), answers:v.any(),
     files:v.array(v.object({kind:str,name:str,size:num,blob:v.id("_storage")})),
-    status:str, revision:num, report:v.optional(v.any()), profile:v.optional(v.id("_storage"))
+    status:str, revision:num, overrides:v.optional(v.any()), overrideNote:maybe, report:v.optional(v.any()), profile:v.optional(v.id("_storage"))
   }).index("request",["requestId"]),
   companyProfiles: defineTable({ name: str, accountType: str, status: maybe, membershipsInitialized: v.optional(v.boolean()) }).index("name", ["name"]),
   people: defineTable({

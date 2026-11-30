@@ -23,7 +23,7 @@ export const process = action({
         catch(e){issue=e.message;}
       }
       if(normalized) profile=await ctx.storage.store(new Blob([JSON.stringify(normalized)],{type:'application/json'}));
-      report=evaluateSite(row.answers,row.files.map(f=>f.kind),normalized,issue);
+      report=evaluateSite(row.answers,row.files.map(f=>f.kind),normalized,issue,row.overrides);
     } catch(e) {
       await ctx.runMutation(ref('finish'),{id,revision,status:'processing error',
         report:{version,gaps:[String(e.message).slice(0,500)],scenarios:[]},...(profile?{profile}:{})});

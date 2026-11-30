@@ -293,7 +293,7 @@ export const portal = mutation({
       const page=await db.query("assessments").order("desc").paginate({numItems:30,cursor:i.cursor||null});
       return {...page,page:page.page.map(row=>({id:row._id,site:row.answers.site,status:row.status,date:row._creationTime}))};
     }
-    if (["assessmentDetail","assessmentFile","assessmentRetry"].includes(a.op)) {
+    if (["assessmentDetail","assessmentFile","assessmentRetry","assessmentSettings"].includes(a.op)) {
       const id=db.normalizeId("assessments",String(i.id)), row=id && await db.get(id);
       if (!row) throw Error("Unknown assessment");
       if (a.op==="assessmentFile") {
@@ -302,13 +302,23 @@ export const portal = mutation({
         if (!f) throw Error("Unknown attachment");
         return {blob:f.blob,name:f.name};
       }
-      if (a.op==="assessmentRetry") {
+      if (a.op==="assessmentSettings" || a.op==="assessmentRetry") {
+        if(a.op==="assessmentSettings"){
+          const bounds={capacityKW:[0.001,1e6],futureKW:[0,1e6],energyRate:[0,10],demandRate:[0,1000],gpuHourRate:[0,1000],utilizationPct:[0,100]};
+          const note=clean(i.note,500);
+          if(i.revision!==row.revision || !note || !i.overrides || typeof i.overrides!=="object" || Array.isArray(i.overrides)) throw Error("Reload the assessment and include a source.");
+          for(const [key,value] of Object.entries(i.overrides)){
+            if(!Object.hasOwn(bounds,key)||!Number.isFinite(value)||value<bounds[key][0]||value>bounds[key][1]) throw Error("Invalid model input");
+          }
+          await db.patch(id,{overrides:i.overrides,overrideNote:note});
+          await log(db,p._id,"Updated assessment inputs",row.answers.site+" · "+note);
+        }
         const revision=row.revision+1;
         await db.patch(id,{revision,status:"queued"});
         await scheduler.runAfter(0,makeFunctionReference("processAssessment:process"),{id,revision});
         return true;
       }
-      return {answers:row.answers,status:row.status,report:row.report||null,normalized:Boolean(row.profile),
+      return {answers:row.answers,status:row.status,revision:row.revision,overrides:row.overrides||{},overrideNote:row.overrideNote||"",report:row.status==="queued"?null:row.report||null,normalized:Boolean(row.profile),
         files:row.files.map(({kind,name,size})=>({kind,name,size}))};
     }
     if (a.op === "preview") {

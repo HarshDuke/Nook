@@ -28,3 +28,16 @@ test('rejects overlapping, irregular or short exports',()=>{
   assert.throws(()=>normalizeIntervals([{name:'short',text}]),/12-month/);
   assert.throws(()=>normalizeIntervals([{name:'gap',text:text.split('\n').filter((_,i)=>i!==6).join('\n')}]),/gap/i);
 });
+
+test('founder corrections preserve original entries, and interval kWh converts using cadence',()=>{
+  const start=Date.UTC(2024,0,1), count=366*96;
+  const data=Array.from({length:count},(_,i)=>new Date(start+900000*i).toISOString()+',250').join('\n');
+  const meter=normalizeIntervals([{name:'quarter-hour',text:'timestamp,load_kwh\n'+data}]);
+  assert.equal(meter.dt,.25);
+  assert.equal(meter.load.at(-1),1000);
+  const raw={...answers,capacity:'',peak:'1000',energyRate:''};
+  const report=evaluateSite(raw,[],null,null,{capacityKW:5000,futureKW:0,energyRate:.09,utilizationPct:60});
+  assert.equal(raw.capacity,'');
+  assert.equal(report.inputs.headroomKW,4000);
+  assert.equal(report.assumptions.hardware.utilization,.6);
+});

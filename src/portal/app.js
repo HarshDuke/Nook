@@ -192,6 +192,18 @@ function wireAssessment(panel,{preview,member,submissions}) {
       area.append(el("h3",(Math.abs(gap)/1000).toFixed(2)+" MW "+(gap<0?"above the connection limit":"estimated headroom at peak")),
         el("p","Based on your reported peak and planned load, before reserve and data center overhead."));
     }
+    const missing=[];
+    if(!f.capacity.value || !f.unit.value || !f.proof.files.length) missing.push("Utility limit and supporting document");
+    if(!f.interval.files.length) missing.push("A full year of interval readings for battery sizing");
+    if(!f.growth.value || f.growth.value==="Unknown" || (f.growth.value==="Expansion planned" && !f.extra.value)) missing.push("Planned additions to peak demand");
+    if(!f.space.value || !f.meters.value) missing.push("Available space and meter coverage");
+    if(!f.isp.value || !f.fiber.value || f.fiber.value==="Unknown") missing.push("Fiber service and provider");
+    if(!f.zone.value || f.allowed.value!=="Both permitted") missing.push("Zoning and required approvals");
+    if(!f.energyRate.value || !f.demandRate.value) missing.push("Electricity and demand rates for ROI");
+    if(missing.length){
+      const list=el("ul"); list.append(...missing.map(item=>el("li",item)));
+      area.append(el("h3","Items to confirm"),list);
+    }
     for(const page of pages.slice(0,5)){
       const details=el("details"), list=el("dl");
       details.append(el("summary",page.querySelector("h2").textContent),list);
@@ -302,6 +314,24 @@ async function founderAssessments(panel) {
       inputs.append(el("summary","Model inputs and assumptions"),el("pre",JSON.stringify({version:report.version,inputs:report.inputs,assumptions:report.assumptions},null,2)));
       detail.append(inputs);
     }
+    const settings=el("details"), settingsForm=el("form");
+    settings.append(el("summary","Adjust model inputs"),el("p","Use verified values from site documents. Original answers are retained."),settingsForm);
+    for(const [key,label] of [["capacityKW","Approved connection (kW)"],["futureKW","Planned coincident load (kW)"],
+      ["energyRate","Energy ($/kWh)"],["demandRate","Demand ($/kW/month)"],["gpuHourRate","GPU rental ($/hour)"],["utilizationPct","Billable utilization (%)"]]){
+      const wrap=el("label",label), input=el("input"); input.type="number";input.name=key;input.min="0";input.step="any";
+      input.value=row.overrides?.[key]??""; input.placeholder="Use submitted value or model default";wrap.append(input);settingsForm.append(wrap);
+    }
+    const source=el("label","Source or reason"), note=el("input");note.required=true;note.maxLength=500;source.append(note);settingsForm.append(source);
+    const save=el("button","Save inputs and recalculate");save.type="submit";settingsForm.append(save);
+    settingsForm.onsubmit=async event=>{
+      event.preventDefault();save.disabled=true;
+      try{
+        const overrides=Object.fromEntries([...new FormData(settingsForm)].filter(([,v])=>v!=="").map(([k,v])=>[k,Number(v)]));
+        await api("assessmentSettings",{id,revision:row.revision,overrides,note:note.value});await open(id);
+      }catch(e){message(settingsForm,e.message);}finally{save.disabled=false;}
+    };
+    if(row.overrideNote) settings.append(el("p","Last change · "+row.overrideNote));
+    detail.append(settings);
     detail.append(button("Refresh results",()=>open(id)),button("Reprocess original data",async()=>{await api("assessmentRetry",{id});await open(id);}));
   }
   let cursor=null;
