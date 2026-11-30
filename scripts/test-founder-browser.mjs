@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import worker from '../dist/server/index.js';
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const browser = await chromium.launch();
+const browser = await chromium.launch({channel:"chrome"});
 const internal = 'https://internal.nookinfra.com';
 const app = 'https://app.nookinfra.com';
 const env = {PORTAL_ORIGIN:app};

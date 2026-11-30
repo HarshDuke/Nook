@@ -1,5 +1,8 @@
 name: Release founder console
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/founder-console]
 permissions:
   contents: read
 concurrency:
@@ -7,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/founder-console'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -16,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Require the current main revision
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
       - name: Check deployment credentials
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
