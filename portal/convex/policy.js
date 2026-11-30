@@ -3,11 +3,17 @@ export const emailKey = (value) =>
   String(value || "")
     .trim()
     .toLowerCase();
+// Only the WorkOS Google callback can issue a founder session.
+export const founderEmails = new Set(["hvsanghi@gmail.com"]);
+export const canManage = (person, session) =>
+  person.status === "approved" && person.role === "admin" && session.verified &&
+  Boolean(person.founderSubject) && founderEmails.has(session.founderEmail);
 export const validSession = (session, person, now) =>
   Boolean(
     session &&
     person &&
     session.expires > now &&
+    (person.role !== "admin" || canManage(person, session)) &&
     session.epoch === person.epoch &&
     !["revoked", "declined"].includes(person.status),
   );
@@ -17,8 +23,6 @@ export const canReadReport = (person, session, report) =>
     session.verified &&
     report &&
     report.shared &&
-    (person.role === "admin" ||
+    (canManage(person, session) ||
       (person.company && person.company === report.company)),
   );
-export const canManage = (person, session) =>
-  person.status === "approved" && person.role === "admin" && session.verified;

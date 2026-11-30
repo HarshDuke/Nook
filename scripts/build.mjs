@@ -1,6 +1,7 @@
 import {readFile,mkdir,writeFile,cp} from 'node:fs/promises';
 const assets={};for(const [key,file] of Object.entries({css:'styles.css',js:'form.js',home:'landing.html',form:'form.html',privacy:'privacy.html'}))assets[key]=await readFile(new URL('../src/'+file,import.meta.url),'utf8');
 assets.portal=await readFile(new URL('../src/portal/page.html',import.meta.url),'utf8');
+assets.portal += '<template id="public-intake-preview">'+assets.form.replace('{{HEADER}}','').replace('{{FOOTER}}','')+'</template>';
 assets.portalJS=await readFile(new URL('../src/portal/app.js',import.meta.url),'utf8');
 assets.portalPhoto=(await readFile(new URL('../src/portal/hero.jpg',import.meta.url))).toString('base64');
 const model=(await readFile(new URL('../src/capacity/model.mjs',import.meta.url),'utf8')).replace(/^export /gm,'');

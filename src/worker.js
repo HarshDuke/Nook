@@ -68,20 +68,25 @@ async function admin(request,env){
  const email=request.headers.get('oai-authenticated-user-email');
  if(!email)return Response.redirect(new URL('/signin-with-chatgpt?return_to=%2Fadmin',request.url),302);
  if(!env.ADMIN_EMAIL || email.toLowerCase()!==env.ADMIN_EMAIL.toLowerCase())return html(header('')+'<main id="main" class="privacy-content wrap"><h1>Team access only</h1><p>This page is restricted to the configured Nook administrator.</p><a class="button dark" href="/">Back to Nook</a></main>'+footer(),'Team access | Nook',false,403);
+ return intakePage(env);
+}
+async function intakePage(env){
  try{const result=await env.DB.prepare('SELECT * FROM site_submissions ORDER BY created_at DESC LIMIT 200').all();
  const rows=result.results.map(r=>`<tr><td>${esc(new Date(r.created_at).toLocaleDateString('en-US',{timeZone:'America/New_York'}))}<br><small>${esc(r.id)}</small></td><td>${esc(r.contact_name)}<br>${esc(r.company)}<br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br>${esc(r.phone)}</td><td>${esc(r.site_name)}<br>${esc(r.location)}, ${esc(r.country)}<br>${esc(r.site_type)}</td><td>${esc(r.available_power)}<br>${esc(r.power_status)}<br>${esc(r.timeline)}</td><td><details><summary>View details</summary><pre>${esc(r.details||'No additional notes.')}<br>Relationship: ${esc(r.site_control)}<br>Consent: ${esc(r.consent_version)}</pre></details></td></tr>`).join('');
  return html(header('')+`<main id="main" class="wrap" style="padding-top:50px;padding-bottom:70px;max-width:1600px"><p class="eyebrow">Nook team</p><h1 style="font-size:2.5rem;margin:20px 0">Site submissions</h1><p style="margin-bottom:25px">Showing the most recent ${result.results.length} submissions. This page is private.</p><table class="admin-table"><thead><tr><th>Received</th><th>Contact</th><th>Site</th><th>Power & timing</th><th>Notes</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No submissions yet.</td></tr>'}</tbody></table></main>`+footer(),'Site submissions | Nook');
  }catch{return html(header('')+'<main id="main" class="privacy-content wrap"><h1>Temporarily unavailable</h1><p>Please try again in a moment.</p></main>'+footer(),'Site submissions | Nook',false,503);}
 }
+const internalOrigin = 'https://internal.nookinfra.com';
 async function serveStudy(request, env, path) {
  const url = new URL(request.url);
+ const internal = url.origin === internalOrigin;
  const change=path==='/site-files/change-request', review=path==='/site-files/change-requests';
  if(change && request.headers.get('Origin')!==url.origin)return json({error:'Unavailable'},403);
- if (url.origin !== env.PORTAL_ORIGIN || request.method !== (change?'POST':'GET')) return json({error:'Unavailable'},403);
+ if ((!internal && url.origin !== env.PORTAL_ORIGIN) || (internal && change) || request.method !== (change?'POST':'GET')) return json({error:'Unavailable'},403);
  if (!request.headers.get('Cookie')) return json({error:'Please sign in.'},401);
  async function portal(op) {
-   const r = await fetch(new URL('/api/portal/'+op,env.CONVEX_SITE_URL), {
-     method:'POST', headers:{Origin:env.PORTAL_ORIGIN,Cookie:request.headers.get('Cookie'),'Content-Type':'application/json'}, body:'{}'
+   const r = await fetch(new URL((internal ? '/api/internal/' : '/api/portal/')+op,env.CONVEX_SITE_URL), {
+     method:'POST', headers:{Origin:url.origin,Cookie:request.headers.get('Cookie'),'Content-Type':'application/json'}, body:'{}'
    });
    return r.ok ? r.json() : null;
  }
@@ -121,23 +126,34 @@ async function serveStudy(request, env, path) {
 export default {async fetch(request,env={}){
  const url=new URL(request.url);const path=url.pathname.replace(/\/$/,'')||'/';
  const portalOrigin=env.PORTAL_ORIGIN||url.origin;
+ const internal = url.origin === internalOrigin;
+ if (path === '/admin' && env.PORTAL_ORIGIN) return Response.redirect(internalOrigin+'/portal',302);
+ if (path === '/admin-login') return Response.redirect(internalOrigin + '/login',302);
+ if (internal && !['/', '/portal','/login','/intake','/portal.js','/styles.css','/portal-photo.jpg','/favicon.svg','/site-files/change-requests','/site-files/study.html','/site-files/preview.html','/site-files/models.zip'].includes(path) && !['/nook-studies/orchard/orchard.jpg','/nook-studies/woodlands/last-light.jpg','/nook-studies/study-calculator.js','/nook-studies/site-detail.js','/nook-studies/gpu-economics.js','/nook-studies/model.mjs','/nook-studies/site-scenarios.mjs'].includes(path) && !path.startsWith('/api/internal/')) return json({error:'Unknown route'},404);
  if (path==='/site-files/change-request' || path==='/site-files/change-requests' || path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
  if (env.SITE_ASSETS && /^\/nook-studies(?:\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?)*\/?$/.test(url.pathname) && ['GET','HEAD'].includes(request.method)) return env.SITE_ASSETS.fetch(request);
 
- if(['/login','/admin-login','/portal'].includes(path)&&url.origin!==portalOrigin)return Response.redirect(portalOrigin+path+url.search,302);
- if(path.startsWith('/api/portal/')){
-   if(url.origin!==portalOrigin)return json({error:'Use the portal domain.'},403);
+ if(!internal && ['/login','/portal'].includes(path)&&url.origin!==portalOrigin)return Response.redirect(portalOrigin+path+url.search,302);
+ if(path.startsWith('/api/portal/') || path.startsWith('/api/internal/')){
+   if(path.startsWith('/api/internal/') ? !internal : url.origin!==portalOrigin)return json({error:'Use the portal domain.'},403);
    const upstream=env.CONVEX_SITE_URL;
    if(!upstream)return json({error:'Portal setup is pending.'},503);
    const headers=new Headers();
    for(const key of ['Cookie','Content-Type','Origin'])if(request.headers.has(key))headers.set(key,request.headers.get(key));
    return fetch(new URL(url.pathname+url.search,upstream),{method:request.method,headers,body:['GET','HEAD'].includes(request.method)?undefined:request.body,redirect:'manual'});
  }
+ if(internal && path==='/intake'){
+   if(request.method!=='GET')return json({error:'Method not allowed'},405);
+   if(!request.headers.get('Cookie'))return Response.redirect(internalOrigin+'/login',302);
+   const identity=await fetch(new URL('/api/internal/me',env.CONVEX_SITE_URL),{method:'POST',headers:{Origin:internalOrigin,Cookie:request.headers.get('Cookie'),'Content-Type':'application/json'},body:'{}'});
+   if(!identity.ok || !(await identity.json()).admin)return json({error:'Founder access required'},403);
+   return intakePage(env);
+ }
  if(path.startsWith('/api/capacity/'))return capacityAPI(request,env);
  if(path==='/api/submissions'){if(request.method!=='POST')return json({error:'Method not allowed'},405,{Allow:'POST'});return submitSite(request,env);}
  if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405,{Allow:'GET, HEAD'});
  let response;
- if(path==='/portal'||path==='/login'||path==='/admin-login')response=html(ASSETS.portal,'Nook | Customer portal');
+ if(path==='/portal'||path==='/login'||(path==='/' && (internal || url.origin===env.PORTAL_ORIGIN)))response=html(ASSETS.portal,'Nook | Customer portal');
  else if(path==='/portal.js')response=new Response(ASSETS.portalJS,{headers:{...securityHeaders,'Content-Type':'application/javascript'}});
  else if(path==='/portal-photo.jpg')response=new Response(Uint8Array.from(atob(ASSETS.portalPhoto),c=>c.charCodeAt(0)),{headers:{...securityHeaders,'Content-Type':'image/jpeg','Cache-Control':'public, max-age=3600'}});
  else if(path==='/capacity')response=new Response(ASSETS.lab,{headers:{...securityHeaders,'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}});

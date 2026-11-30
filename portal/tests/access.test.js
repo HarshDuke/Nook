@@ -13,12 +13,13 @@ test("invite, identity link, company access, approval, audit and revocation", as
     db.mutation(makeFunctionReference("store:" + method), args);
   const google = (email, fresh, prior = "") =>
     call("google", { email, subject: email, name: email, fresh, prior });
-  const op = (digest, op, input = {}) => call("portal", { digest, op, input });
+  const op = (digest, op, input = {}) => call("portal", { digest, op, input, internal:digest==="admin" });
   process.env.NOOK_ADMIN_EMAIL = "owner@example.org";
   const adminDigest = "a".repeat(64);
-  await call("provisionAdministrator", { digest: adminDigest });
-  expect(await call("loginCode", {code: adminDigest, fresh: "wrong-entry"})).toBe(false);
-  expect(await call("loginCode", {code: adminDigest, fresh: "admin", adminLogin: true})).toBe(true);
+  expect(await call("loginCode", {code:adminDigest,fresh:"old",adminLogin:true})).toBe(false);
+  await expect(call("founderLogin",{email:"visitor@example.org",name:"Harsh",subject:"other",fresh:"bad"})).rejects.toThrow();
+  await call("founderLogin",{email:"hvsanghi@gmail.com",name:"Founder",subject:"founder",fresh:"admin"});
+  await expect(call("portal",{digest:"admin",op:"dashboard",input:{}})).rejects.toThrow();
   await google("owner@example.org", "owner");
   expect((await op("owner", "me")).admin).toBe(false);
   await op("admin", "approve", {email: "owner@example.org"});
@@ -95,7 +96,11 @@ test("invite, identity link, company access, approval, audit and revocation", as
   await db.mutation(makeFunctionReference("seed:skyHarbour"), {});
   expect(await op("pilot", "sites")).toEqual([]);
   const report = (await op("admin", "dashboard")).reports[0];
+  expect((await op("admin","preview",{company:report.company})).reports).toEqual([]);
   await op("admin", "share", { id: report._id, shared: true });
+  expect((await op("admin","preview",{company:report.company})).reports).toHaveLength(1);
+  expect((await op("admin","preview",{company:"Other"})).reports).toEqual([]);
+  await expect(op("pilot","preview",{company:report.company})).rejects.toThrow();
   expect((await op("pilot", "report", { id: report._id })).company).toBe(
     "Sky Harbour",
   );
@@ -178,10 +183,8 @@ test("Google callback binds the browser state and accepts a verified identity", 
 test("merging a pending Google identity preserves the chosen viewer and invalidates the old session", async () => {
   const db = convexTest(schema, {...import.meta.glob("../convex/*.js"), "../convex/_generated/server.js":()=>import("convex/server")});
   const call=(name,args)=>db.mutation(makeFunctionReference("store:"+name),args);
-  const op=(digest,op,input={})=>call("portal",{digest,op,input});
-  const digest="b".repeat(64);
-  await call("provisionAdministrator",{digest});
-  await call("loginCode",{code:digest,fresh:"staff",adminLogin:true});
+  const op=(digest,op,input={})=>call("portal",{digest,op,input,internal:digest==="staff"});
+  await call("founderLogin",{email:"hvsanghi@gmail.com",name:"Founder",subject:"founder",fresh:"staff"});
   await op("staff","createNamed",{name:"Pilot",codeDigest:"pilot-code"});
   await call("google",{email:"pilot@example.org",name:"Pilot",subject:"pilot-google",prior:"",fresh:"pending"});
   const {people}=await op("staff","dashboard");
@@ -195,4 +198,57 @@ test("merging a pending Google identity preserves the chosen viewer and invalida
   expect(await call("loginCode",{code:"pilot-code",fresh:"code"})).toBe(true);
   expect((await op("staff","activityPage")).page.some(x=>x.event==="Merged accounts")).toBe(true);
   expect((await op("staff","dashboard")).aliases.find(x=>x.email==="pilot@example.org").person).toBe(keep);
+});
+
+test.each([
+  ["approved","Sky Harbour",true,"Sky Harbour"],
+  ["approved",undefined,true,""],
+  ["pending","Sky Harbour",false,""],
+  ["revoked","Sky Harbour",false,""],
+  ["declined","Sky Harbour",false,""],
+])("person preview respects %s membership in %s",async(status,company,member,visibleCompany)=>{
+  const db=convexTest(schema,{...import.meta.glob("../convex/*.js"),"../convex/_generated/server.js":()=>import("convex/server")});
+  const call=(key,args)=>db.mutation(makeFunctionReference("store:"+key),args);
+  await call("founderLogin",{email:"hvsanghi@gmail.com",subject:"founder",name:"Founder",fresh:"staff"});
+  const person=await db.run(ctx=>ctx.db.insert("people",{name:"Sample viewer",role:"viewer",status,company,epoch:1,logins:0}));
+  const view=await call("portal",{internal:true,digest:"staff",op:"preview",input:{person,company:"Unrelated"}});
+  expect(view).toMatchObject({member,company:visibleCompany});
+  const actor=await db.run(ctx=>ctx.db.get(person));
+  expect(actor.logins).toBe(0);
+  const events=await db.run(ctx=>ctx.db.query("activity").collect());
+  expect(events.find(e=>e.event==="Previewed workspace").person).not.toBe(person);
+});
+
+test("pre-cutover shared administrator sessions lose authority",async()=>{
+  const db=convexTest(schema,{...import.meta.glob("../convex/*.js"),"../convex/_generated/server.js":()=>import("convex/server")});
+  await db.run(async ctx=>{
+    const person=await ctx.db.insert("people",{name:"Nook Administrator",role:"admin",status:"approved",epoch:1,logins:1});
+    await ctx.db.insert("sessions",{person,digest:"legacy",verified:true,epoch:1,expires:Date.now()+60000});
+  });
+  for(const internal of [true,false]) await expect(db.mutation(makeFunctionReference("store:portal"),{digest:"legacy",op:"dashboard",internal,input:{}})).rejects.toThrow();
+});
+
+test("founder Google sign-in reuses the registered callback and requires internal state",async()=>{
+  const portal="https://app.nookinfra.com", internal="https://internal.nookinfra.com";
+  process.env.PORTAL_ORIGIN=portal; process.env.WORKOS_CLIENT_ID="client"; process.env.WORKOS_API_KEY="test";
+  const db=convexTest(schema,{...import.meta.glob("../convex/*.js"),"../convex/_generated/server.js":()=>import("convex/server")});
+  const start=await db.fetch("/api/internal/google");
+  const auth=new URL(start.headers.get("location")),state=auth.searchParams.get("state");
+  expect(auth.searchParams.get("redirect_uri")).toBe(portal+"/api/portal/callback");
+  const relay=await db.fetch("/api/portal/callback?state="+state+"&code=test&next=https://example.org");
+  const target=new URL(relay.headers.get("location"));
+  expect(target.origin).toBe(internal);
+  expect(target.searchParams.has("next")).toBe(false);
+  expect(relay.headers.has("set-cookie")).toBe(false);
+  const path=target.pathname+target.search;
+  expect((await db.fetch(path)).headers.get("location")).toContain("error=google");
+  const native=globalThis.fetch;
+  try{
+    for(const [email,verified,allowed] of [["other@example.org",true,false],["hvsanghi@gmail.com",false,false],["hvsanghi@gmail.com",true,true]]){
+      globalThis.fetch=async()=>Response.json({user:{id:"founder",email,email_verified:verified}});
+      const result=await db.fetch(path,{headers:{cookie:"__Host-nook-state="+state}});
+      expect(result.headers.get("location")).toBe(internal+(allowed?"/portal":"/login?error=google"));
+      expect(result.headers.has("set-cookie")).toBe(allowed);
+    }
+  }finally{globalThis.fetch=native;}
 });
