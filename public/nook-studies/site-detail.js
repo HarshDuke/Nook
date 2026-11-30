@@ -34,9 +34,10 @@ addSection('revenue','Revenue',sections);
 const costs=addSection('costGroup','Cost',sections);
 addSection('cost','Operating costs',costs);
 addSection('capital','CapEx and depreciation',costs);
+addSection('roi','ROI',sections);
 const rentalRate=8,energyRate=.12,demandRate=10,rackPrice=3200000;
 const annualLabor=250000;
-for(const id of ['power','fleet','revenue','cost','capital']){const slot=elem('div','');slot.id=id+'Rows';$(id).append(slot)}
+for(const id of ['power','fleet','revenue','cost','capital','roi']){const slot=elem('div','');slot.id=id+'Rows';$(id).append(slot)}
 function panel(id,metric,items){
   $(id+'Value').textContent=metric;
   const slot=$(id+'Rows');
@@ -188,10 +189,12 @@ function calculate(){
     ]],
     ['Total CapEx',dollars(r.investment)],
     ['Annual GPU depreciation',dollars(r.depreciation),[['Depreciation method','4 years, straight line']]],
-    ['Profit after GPU depreciation',dollars(r.afterHardwareDepreciation),[
-      ['Annual return before depreciation',pct(r.cashReturn)],
-      ['Annual return after GPU depreciation',pct(r.returnAfterHardwareDepreciation)]
-    ]]
+  ]);
+  panel('roi',pct(r.returnAfterHardwareDepreciation)+' annual return',[
+    ['Total upfront investment',dollars(r.investment)],
+    ['Annual profit after GPU depreciation',dollars(r.afterHardwareDepreciation)],
+    ['Annual ROI before depreciation',pct(r.cashReturn)],
+    ['Annual ROI after GPU depreciation',pct(r.returnAfterHardwareDepreciation)]
   ]);
   $('status').textContent='';
 }
