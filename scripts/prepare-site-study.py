@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory() as temp:
     portfolio=subprocess.check_output(['node','scripts/sky-portfolio.mjs'],cwd=root,text=True).strip()
     preview_data=portfolio
     compact=json.loads(portfolio)
+    (target/'sites.json').write_text(json.dumps(compact['sites']))
     del compact['traces']
     portfolio=json.dumps(compact,separators=(',',':'))
     (work/'portfolio-pue-1.30.json').write_text(portfolio)

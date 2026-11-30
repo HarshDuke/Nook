@@ -25,7 +25,7 @@ inputs('advanced',[['rate','Rental rate ($/GPU-hour)',1],['util','Billable utili
 for(const id of ['power','fleet','revenue','cost','returns']){const slot=elem('div','');slot.id=id+'Rows';$(id).append(slot)}
 function panel(id,metric,items){$(id+'Value').textContent=metric;const slot=$(id+'Rows');slot.replaceChildren();for(const [label,value] of items){const row=elem('div','');row.className='line';row.append(elem('span',label),elem('b',value));slot.append(row)}}
 import {siteScenarios} from './site-scenarios.mjs';
-function dirty(){$('status').textContent='Changes pending. Select Calculate to update results.'}
+function dirty(){$('status').textContent='Pending changes'}
 function svgNode(parent,tag,attrs,text){
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
@@ -50,15 +50,14 @@ function waterfall(title,steps,lo,hi){
 }
 let lastKey='', physical;
 function calculate(){
-  const site=sites[$('campus').value],service=$('service').valueAsNumber,peak=$('peak').valueAsNumber;
-  const capacity=service*1000,key=[site.profile,capacity,peak].join('/');
+  const site=sites[$('campus').value],trace=traces[site.profile];
+  const capacity=parameters.capacity,service=capacity/1000,peak=Math.max(...trace.load)/1000;
+  const lowPct=$('low').valueAsNumber,highPct=$('high').valueAsNumber;
+  const key=[site.profile,capacity,lowPct,highPct].join('/');
   if(key!==lastKey){
-    if(service===10&&peak===6)physical=profiles[site.profile];
-    else{
-      const {start,dt,load}=traces[site.profile],begin=Date.parse(start);
-      const data={dt,load:load.map(v=>v*peak/6),dates:load.map((_,i)=>new Date(begin+i*dt*3600000).toISOString()),synthetic:true};
-      physical=siteScenarios(data,{...parameters,capacity});
-    }
+    const start=Date.parse(trace.start);
+    const dates=trace.load.map((_,i)=>new Date(start+i*trace.dt*3600000).toISOString());
+    physical=siteScenarios({dt:trace.dt,load:trace.load,dates,synthetic:true},{...parameters,capacity,lowPct,highPct,batteryBasis:'site_connection'});
     lastKey=key;
   }
   const n=id=>$(id).valueAsNumber;
@@ -66,8 +65,8 @@ function calculate(){
   const results=all.map(s=>gpuEconomics(s,{pue:parameters.pue,systemKW:120,gpusPerSystem:72,externalITShare:.1,utilization:n('util')/100,availability:1,gpuHourRate:n('rate'),installedSystemPrice:n('price'),lifeYears:4,residualShare:0,electricityRate:n('electric'),demandRate:n('demand'),annualOperatingCosts:{operations:s.otherOpex-parameters.lease,additional:n('additional')}}));
   const steps=results.map(r=>[r.revenue,-r.electricity,r.electricity-r.cashCost,-r.depreciation,r.afterHardwareDepreciation]);
   const vals=steps.flatMap(a=>[0,a[0],a[0]+a[1],a[0]+a[1]+a[2],a[4]]);
-  $('charts').replaceChildren(...steps.map((v,i)=>waterfall(names[i],v,Math.min(...vals),Math.max(...vals))));
-  const i=$('design').selectedIndex,s=all[i],r=results[i];
+  $('charts').replaceChildren(...steps.map((v,i)=>waterfall(i ? names[i]+' · '+[0,lowPct,highPct][i]+'%' : names[i],v,Math.min(...vals),Math.max(...vals))));
+  const i=selected,s=all[i],r=results[i];
   $('source').textContent=site.name+' · '+(site.code===site.profile?'Campus-specific synthetic profile':'Sugar Land synthetic proxy');
   panel('power',mw(s.facility)+' facility',[['Connection / maximum site usage',service+' MW / '+peak+' MW'],['Reserve on remaining headroom','5%'],['Battery power / nameplate energy',mw(s.battery)+' / '+(s.energy/1000).toFixed(2)+' MWh'],['Fully served modeled days',(365-s.badDays)+' / 365']]);
   panel('fleet',r.systems+' racks · '+r.gpus.toLocaleString()+' GPUs',[['IT capacity at PUE 1.30',mw(s.it)],['External networking and storage','10% of IT power'],['GB200 NVL72 planning estimate','120 kW · 72 GPUs/rack']]);
@@ -75,25 +74,47 @@ function calculate(){
   panel('cost',million(r.cashCost)+' / year operating',[['Electricity incl. demand',dollars(r.electricity)],['Other annual operating costs',dollars(r.cashCost-r.electricity)],['Facility and battery investment',dollars(s.capex)],['GPU rack hardware investment',dollars(r.hardwareCost)],['GPU depreciation · 4 years, straight line',dollars(r.depreciation)]]);
   const pct=x=>x===null?'—':(100*x).toFixed(1)+'%';
   panel('returns',pct(r.returnAfterHardwareDepreciation)+' / year after depreciation',[['Total upfront investment',dollars(r.investment)],['Operating profit before depreciation',dollars(r.contribution)],['Net profit after GPU depreciation',dollars(r.afterHardwareDepreciation)],['Before-depreciation profit ÷ total investment',pct(r.cashReturn)],['After-depreciation profit ÷ total investment',pct(r.returnAfterHardwareDepreciation)]]);
-  $('status').textContent='Showing '+names[i]+' details.';
+  $('status').textContent='';
 }
 $('full').onclick=()=>$('dialog').showModal();$('done').onclick=()=>{
   if([...$('advanced').querySelectorAll('input')].every(x=>x.reportValidity()))$('dialog').close()
 };
-$('setup').oninput=()=>{$('peak').setCustomValidity('');dirty()};
+$('setup').oninput=dirty;
 $('setup').onsubmit=e=>{
   e.preventDefault();const invalid=[...$('advanced').querySelectorAll('input')].find(x=>!x.validity.valid);
   if(invalid){$('dialog').showModal();invalid.reportValidity();return}
-  if($('peak').valueAsNumber>$('service').valueAsNumber){$('peak').setCustomValidity('Maximum site usage exceeds the interconnection size.');$('peak').reportValidity();return}
   try{calculate()}catch(error){$('status').textContent=error.message}
 };
 function loadSite(){
-  $('service').value=parameters.capacity/1000;
-  $('peak').value=Math.max(...traces[sites[$('campus').value].profile].load)/1000;
-  $('peak').setCustomValidity('');
+  $('service').textContent=mw(parameters.capacity);
+  $('peak').textContent=mw(Math.max(...traces[sites[$('campus').value].profile].load));
+  $('requestStatus').textContent='';
   // Discard any incomplete inputs before showing the new campus.
   for(const x of $('advanced').querySelectorAll('input'))if(!x.validity.valid)x.value=x.defaultValue;
   calculate();
 }
 for(const x of $('advanced').querySelectorAll('input'))x.defaultValue=x.value;
-$('campus').onchange=loadSite;loadSite();
+let selected=0;
+const choices=Array.from(document.querySelectorAll('.choice'));
+choices.forEach((button,i)=>button.onclick=()=>{
+  selected=i;choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));dirty();
+});
+let requestId;
+$('change').onclick=()=>{$('changeDialog').showModal()};
+$('cancel').onclick=()=>$('changeDialog').close();
+$('note').oninput=()=>{requestId=null;$('requestStatus').textContent=''};
+$('request').onsubmit=async event=>{
+  event.preventDefault();
+  const note=$('note').value.trim();
+  if(!note){$('requestStatus').textContent='Enter a change.';return}
+  const site=sites[$('campus').value];
+  requestId??=crypto.randomUUID();
+  $('send').disabled=true;$('note').readOnly=true;$('requestStatus').textContent='Sending…';
+  try{
+    const result=await fetch('/site-files/change-request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:requestId,site:site.code,note})});
+    if(!result.ok)throw Error();
+    $('note').value='';requestId=null;$('requestStatus').textContent='Request received.';
+  }catch{$('requestStatus').textContent='Could not save. Please try again.'}
+  finally{$('send').disabled=false;$('note').readOnly=false}
+};
+$('campus').onchange=()=>{$('note').value='';requestId=null;loadSite()};loadSite();

@@ -271,7 +271,9 @@ async function customers(panel) {
   else grid.append(el("p", "Customers appear here when a member or study is assigned to a company."));
   const intake = el("a", "Review public site submissions →");
   intake.href = "/intake";
-  panel.append(intake);
+  const changes = el("a","Review site change requests →");
+  changes.href="/site-files/change-requests";
+  panel.append(intake, el("br"), changes);
 }
 async function admin(p, query = "") {
   const d = await api("dashboard");

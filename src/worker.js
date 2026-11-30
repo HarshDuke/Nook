@@ -80,7 +80,9 @@ const internalOrigin = 'https://internal.nookinfra.com';
 async function serveStudy(request, env, path) {
  const url = new URL(request.url);
  const internal = url.origin === internalOrigin;
- if ((!internal && url.origin !== env.PORTAL_ORIGIN) || request.method !== 'GET') return json({error:'Unavailable'},403);
+ const change=path==='/site-files/change-request', review=path==='/site-files/change-requests';
+ if(change && request.headers.get('Origin')!==url.origin)return json({error:'Unavailable'},403);
+ if ((!internal && url.origin !== env.PORTAL_ORIGIN) || (internal && change) || request.method !== (change?'POST':'GET')) return json({error:'Unavailable'},403);
  if (!request.headers.get('Cookie')) return json({error:'Please sign in.'},401);
  async function portal(op) {
    const r = await fetch(new URL((internal ? '/api/internal/' : '/api/portal/')+op,env.CONVEX_SITE_URL), {
@@ -92,6 +94,25 @@ async function serveStudy(request, env, path) {
  if (!me?.linked || me.status !== 'approved' || (!me.admin && me.company !== 'Sky Harbour')) return json({error:'Report unavailable'},403);
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
+ if(change || review){
+   if(review && !me.admin)return json({error:'Unavailable'},403);
+   try{
+     await env.DB.prepare('CREATE TABLE IF NOT EXISTS site_change_requests (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, company TEXT NOT NULL, site TEXT NOT NULL, requester TEXT NOT NULL, note TEXT NOT NULL)').run();
+     if(review){
+       const {results}=await env.DB.prepare('SELECT * FROM site_change_requests ORDER BY created_at DESC').all();
+       const rows=results.map(r=>'<article><h2>'+esc(r.site)+'</h2><p>'+esc(r.company)+' · '+esc(r.requester)+' · '+esc(new Date(r.created_at).toISOString().slice(0,10))+'</p><p style="white-space:pre-wrap">'+esc(r.note)+'</p></article>').join('');
+       return html('<main class="wrap"><h1>Site change requests</h1>'+ (rows||'<p>No requests yet.</p>')+'</main>','Site change requests');
+     }
+     const body=await request.json().catch(()=>null);
+     if(!body || typeof body.note!=='string' || !body.note.trim() || body.note.length>4000 || typeof body.id!=='string' || !/^[0-9a-f-]{36}$/i.test(body.id))return json({error:'Invalid request'},400);
+     const catalog=await env.SITE_ASSETS.fetch(new URL('/internal-studies/sites.json',url));
+     if(!catalog.ok)throw Error('Site catalog unavailable');
+     const site=(await catalog.json()).find(s=>s.code===body.site);
+     if(!site)return json({error:'Unknown campus'},400);
+     await env.DB.prepare('INSERT INTO site_change_requests (id,created_at,company,site,requester,note) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(body.id,Date.now(),'Sky Harbour',site.name,me.name,body.note.trim()).run();
+     return json({saved:true});
+   }catch{return json({error:'Site requests unavailable'},503)}
+ }
  const archive = path === '/site-files/models.zip';
  const asset = await env.SITE_ASSETS.fetch(new URL('/internal-studies/'+(archive?'models.zip':path==='/site-files/preview.html'?'preview.txt':'case.txt'),url));
  if (!asset.ok) return json({error:'Study file unavailable'},503);
@@ -108,8 +129,8 @@ export default {async fetch(request,env={}){
  const internal = url.origin === internalOrigin;
  if (path === '/admin' && env.PORTAL_ORIGIN) return Response.redirect(internalOrigin+'/portal',302);
  if (path === '/admin-login') return Response.redirect(internalOrigin + '/login',302);
- if (internal && !['/', '/portal','/login','/intake','/portal.js','/styles.css','/portal-photo.jpg','/favicon.svg','/site-files/study.html','/site-files/preview.html','/site-files/models.zip'].includes(path) && !['/nook-studies/orchard/orchard.jpg','/nook-studies/woodlands/last-light.jpg','/nook-studies/study-calculator.js','/nook-studies/site-detail.js','/nook-studies/gpu-economics.js','/nook-studies/model.mjs','/nook-studies/site-scenarios.mjs'].includes(path) && !path.startsWith('/api/internal/')) return json({error:'Unknown route'},404);
- if (path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
+ if (internal && !['/', '/portal','/login','/intake','/portal.js','/styles.css','/portal-photo.jpg','/favicon.svg','/site-files/change-requests','/site-files/study.html','/site-files/preview.html','/site-files/models.zip'].includes(path) && !['/nook-studies/orchard/orchard.jpg','/nook-studies/woodlands/last-light.jpg','/nook-studies/study-calculator.js','/nook-studies/site-detail.js','/nook-studies/gpu-economics.js','/nook-studies/model.mjs','/nook-studies/site-scenarios.mjs'].includes(path) && !path.startsWith('/api/internal/')) return json({error:'Unknown route'},404);
+ if (path==='/site-files/change-request' || path==='/site-files/change-requests' || path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
  if (env.SITE_ASSETS && /^\/nook-studies(?:\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?)*\/?$/.test(url.pathname) && ['GET','HEAD'].includes(request.method)) return env.SITE_ASSETS.fetch(request);
 
  if(!internal && ['/login','/portal'].includes(path)&&url.origin!==portalOrigin)return Response.redirect(portalOrigin+path+url.search,302);
