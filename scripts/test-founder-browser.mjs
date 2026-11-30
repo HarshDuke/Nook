@@ -99,8 +99,15 @@ try {
     await page.getByRole('button',{name:'Continue with Google'}).waitFor();
     await page.getByRole('link',{name:'Continue as owner@example.org'}).click();
     await page.getByText('owner@example.org',{exact:true}).waitFor();
+    const overview = page.getByRole('link',{name:'What is Nook',exact:true});
+    await page.locator('.nook-overview').waitFor();
+    assert.equal(await overview.getAttribute('aria-current'),'page');
+    await page.getByRole('link',{name:'Site Owners',exact:true}).click();
     await page.locator('.limestone-guide').waitFor();
-    assert.equal(await page.getByRole('heading',{name:'Assess Your Site',exact:true}).isVisible(),false);
+    await page.getByRole('link',{name:'Nook home',exact:true}).click();
+    await page.locator('.nook-overview').waitFor();
+    assert.equal(new URL(page.url()).hash,'#what-is-nook');
+    assert.equal(await overview.getAttribute('aria-current'),'page');
     authenticated=false;
     await page.goto(app+'/portal');
     await page.getByRole('link',{name:'One Compute',exact:true}).waitFor();
