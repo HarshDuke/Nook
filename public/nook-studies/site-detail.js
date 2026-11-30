@@ -16,13 +16,27 @@ if(window.frameElement) {
   document.querySelector('main > header').style.display='none';
   new ResizeObserver(()=>{window.frameElement.style.height=document.querySelector('main').offsetHeight+36+'px'}).observe(document.querySelector('main'));
 }
-for(const [id,title] of Object.entries({power:'Site power',fleet:'Compute capacity',revenue:'GPU rental revenue',cost:'Operating costs',capital:'CapEx and depreciation',returns:'Project returns'})){
-  const panel=elem('details',''),summary=elem('summary',title),metric=elem('output',''),body=elem('div','');
-  metric.id=id+'Value';body.id=id;body.className='body';summary.append(metric);panel.append(summary,body);$('sections').append(panel);
+function addSection(id,title,parent){
+  const section=elem('details',''),summary=elem('summary',title);
+  const metric=elem('output',''),body=elem('div','');
+  metric.id=id+'Value';
+  body.id=id;
+  body.className='body';
+  summary.append(metric);
+  section.append(summary,body);
+  parent.append(section);
+  return body;
 }
+const sections=$('sections');
+addSection('power','Site power',sections);
+addSection('fleet','Compute capacity',sections);
+addSection('revenue','Revenue',sections);
+const costs=addSection('costGroup','Cost',sections);
+addSection('cost','Operating costs',costs);
+addSection('capital','CapEx and depreciation',costs);
 const rentalRate=8,energyRate=.12,demandRate=10,rackPrice=3200000;
 const annualLabor=250000;
-for(const id of ['power','fleet','revenue','cost','capital','returns']){const slot=elem('div','');slot.id=id+'Rows';$(id).append(slot)}
+for(const id of ['power','fleet','revenue','cost','capital']){const slot=elem('div','');slot.id=id+'Rows';$(id).append(slot)}
 function panel(id,metric,items){
   $(id+'Value').textContent=metric;
   const slot=$(id+'Rows');
@@ -152,6 +166,8 @@ function calculate(){
     ['Total OpEx',dollars(r.cashCost)],
     ['Operating profit before depreciation',dollars(r.contribution)]
   ]);
+  $('costGroupValue').textContent=million(r.cashCost+r.depreciation)+' / year incl. GPU depreciation';
+  const pct=x=>x===null?'—':(100*x).toFixed(1)+'%';
   panel('capital',million(r.investment)+' upfront',[
     ['Facility and battery investment',dollars(s.capex),[
       ['Data center infrastructure',dollars(s.it*parameters.dcCapex)],
@@ -163,10 +179,12 @@ function calculate(){
       ['Number of racks',r.systems.toLocaleString()]
     ]],
     ['Total CapEx',dollars(r.investment)],
-    ['Annual GPU depreciation',dollars(r.depreciation),[['Depreciation method','4 years, straight line']]]
+    ['Annual GPU depreciation',dollars(r.depreciation),[['Depreciation method','4 years, straight line']]],
+    ['Profit after GPU depreciation',dollars(r.afterHardwareDepreciation),[
+      ['Annual return before depreciation',pct(r.cashReturn)],
+      ['Annual return after GPU depreciation',pct(r.returnAfterHardwareDepreciation)]
+    ]]
   ]);
-  const pct=x=>x===null?'—':(100*x).toFixed(1)+'%';
-  panel('returns',pct(r.returnAfterHardwareDepreciation)+' / year after depreciation',[['Total upfront investment',dollars(r.investment)],['Operating profit before depreciation',dollars(r.contribution)],['Net profit after GPU depreciation',dollars(r.afterHardwareDepreciation)],['Before-depreciation profit ÷ total investment',pct(r.cashReturn)],['After-depreciation profit ÷ total investment',pct(r.returnAfterHardwareDepreciation)]]);
   $('status').textContent='';
 }
 if(location.hostname==='internal.nookinfra.com'){
