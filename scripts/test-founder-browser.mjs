@@ -96,8 +96,8 @@ try {
     assert.equal(await menu.inputValue(),'view-as');
     assert.ok(!ops.some(op=>['submit','share','approve'].includes(op)));
     await page.goto(app+'/login?error=google');
-    await page.getByText('Signed in as owner@example.org').waitFor();
-    await page.getByRole('button',{name:'Continue to workspace'}).click();
+    await page.getByRole('button',{name:'Continue with Google'}).waitFor();
+    await page.getByRole('link',{name:'Continue as owner@example.org'}).click();
     await page.getByText('owner@example.org',{exact:true}).waitFor();
     await page.locator('.limestone-guide').waitFor();
     assert.equal(await page.getByRole('heading',{name:'Assess Your Site',exact:true}).isVisible(),false);

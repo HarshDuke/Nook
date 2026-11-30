@@ -247,7 +247,7 @@ test("founder Google sign-in reuses the registered callback and requires interna
     for(const [email,verified,allowed] of [["other@example.org",true,false],["hvsanghi@gmail.com",false,false],["hvsanghi@gmail.com",true,true],["harshdubey@gmail.com",false,false],["harshdubey@gmail.com",true,true]]){
       globalThis.fetch=async()=>Response.json({user:{id:email,email,email_verified:verified}});
       const result=await db.fetch(path,{headers:{cookie:"__Host-nook-state="+state}});
-      expect(result.headers.get("location")).toBe(internal+(allowed?"/portal":"/login?error=google"));
+      expect(result.headers.get("location")).toBe(internal+(allowed ? "/portal" : "/login?error=google&reason=" + (verified ? "account_unavailable" : "unverified")));
       expect(result.headers.has("set-cookie")).toBe(allowed);
     }
   }finally{globalThis.fetch=native;}
@@ -344,4 +344,78 @@ test("renaming the live mirror preserves its profile, memberships and existing p
   expect(data.companyProfiles.find(p=>p._id===profile)).toMatchObject({name:sample,status:"Active"});
   expect(data.people.filter(p=>p.company===sample)).toHaveLength(2);
   expect(data.companyProfiles.some(p=>p.name===legacy)).toBe(false);
+});
+
+test("Google sign-in switches from a saved personal-code session to the selected Google identity", async () => {
+  const origin = "https://app.nookinfra.com";
+  process.env.PORTAL_ORIGIN = origin;
+  process.env.WORKOS_CLIENT_ID = "test";
+  process.env.WORKOS_API_KEY = "test";
+  const db = convexTest(schema, {...import.meta.glob("../convex/*.js"), "../convex/_generated/server.js": () => import("convex/server")});
+  const code = "abcdefghjkmn";
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))), b => b.toString(16).padStart(2,"0")).join("");
+  await db.run(async ctx => {
+    const person = await ctx.db.insert("people", {name:"Tal", role:"viewer", status:"approved", company:"Sky Harbour", epoch:1, logins:0});
+    await ctx.db.insert("loginCodes", {person, digest});
+  });
+  const post = (op, input, cookie = "") => db.fetch("/api/portal/" + op, {
+    method:"POST", headers:{origin, "content-type":"application/json", cookie}, body:JSON.stringify(input),
+  });
+  const cookieFrom = (res, name) => res.headers.getSetCookie().find(x=>x.startsWith("__Host-nook-" + name + "=")).split(";")[0];
+  const old = cookieFrom(await post("code", {code}), "session");
+  expect(await (await post("me", {}, old)).json()).toMatchObject({name:"Tal", company:"Sky Harbour"});
+  const start = await db.fetch("/api/portal/google", {headers:{cookie:old}});
+  const state = new URL(start.headers.get("location")).searchParams.get("state");
+  const callback = "/api/portal/callback?code=test&state=" + encodeURIComponent(state);
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({error:"temporarily_unavailable"}, {status:503});
+    const cookies = {headers:{cookie:old + "; " + cookieFrom(start,"state")}};
+    expect((await db.fetch(callback, cookies)).headers.get("location")).toContain("/login?error=");
+    expect(await (await post("me", {}, old)).json()).toMatchObject({name:"Tal"});
+    globalThis.fetch = async () => Response.json({user:{id:"verified-founder", email_verified:true, email:"hvsanghi@gmail.com", first_name:"Harsh"}});
+    const retry = await db.fetch("/api/portal/google", {headers:{cookie:old}});
+    const retryState = new URL(retry.headers.get("location")).searchParams.get("state");
+    const completed = await db.fetch("/api/portal/callback?code=fresh&state=" + retryState, {headers:{cookie:old + "; " + cookieFrom(retry,"state")}});
+    expect(completed.headers.get("location")).toBe(origin + "/portal");
+    const fresh = cookieFrom(completed,"session");
+    expect(await (await post("me", {}, fresh)).json()).toMatchObject({email:"hvsanghi@gmail.com", company:"Sky Harbour sample", admin:false});
+    expect((await post("me", {}, old)).ok).toBe(false);
+    expect(await (await post("me", {}, cookieFrom(await post("code",{code}), "session"))).json()).toMatchObject({name:"Tal", company:"Sky Harbour"});
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("linking an invitation still requires its own account; a fresh sign-in receives only its own permissions", async () => {
+  const db = convexTest(schema, {...import.meta.glob("../convex/*.js"), "../convex/_generated/server.js": () => import("convex/server")});
+  const call = (name,args) => db.mutation(makeFunctionReference("store:" + name),args);
+  await db.run(async ctx => {
+    const person = await ctx.db.insert("people", {email:"tal@example.org", name:"Tal", role:"viewer", status:"approved", company:"Sky Harbour", epoch:1, logins:0});
+    await ctx.db.insert("invites",{digest:"invitation",person,expires:Date.now()+60000,used:false,epoch:1});
+  });
+  await call("redeem",{code:"invitation",fresh:"invite-session"});
+  const google = (email,intent,prior,fresh) => call("google",{email,subject:email,name:email,intent,prior,fresh});
+  await expect(google("other@example.org","link","invite-session","unrelated")).rejects.toThrow();
+  await expect(google("tal@example.org","link","expired-session","invalid")).rejects.toThrow();
+  await google("tal@example.org","link","invite-session","tal");
+  await google("other@example.org","signin","tal","other");
+  const me = await call("portal",{op:"me",digest:"other",input:{}});
+  expect(me).toMatchObject({email:"other@example.org",status:"pending",admin:false});
+  expect(me.company).toBeFalsy();
+  await expect(call("portal",{op:"sites",digest:"other",input:{}})).rejects.toThrow();
+});
+
+test("missing Google setup does not disable personal-code sessions or signing out", async () => {
+  const db = convexTest(schema, {...import.meta.glob("../convex/*.js"), "../convex/_generated/server.js": () => import("convex/server")});
+  const secret = process.env.WORKOS_API_KEY;
+  const origin = "https://app.nookinfra.com";
+  process.env.PORTAL_ORIGIN = origin;
+  delete process.env.WORKOS_API_KEY;
+  try {
+    const request = {method:"POST", headers:{origin,"content-type":"application/json"}, body:"{}"};
+    expect((await db.fetch("/api/portal/google")).headers.get("location")).toBe(origin + "/login?error=google&reason=provider");
+    expect((await db.fetch("/api/portal/me",request)).status).toBe(401);
+    const logout = await db.fetch("/api/portal/logout",request);
+    expect(logout.ok).toBe(true);
+    expect(logout.headers.getSetCookie().some(c=>c.startsWith("__Host-nook-session=;") && c.includes("Max-Age=0"))).toBe(true);
+  } finally { if (secret === undefined) delete process.env.WORKOS_API_KEY; else process.env.WORKOS_API_KEY = secret; }
 });

@@ -14,7 +14,7 @@ async function api(op, input = {}) {
     body: JSON.stringify(input),
   });
   const data = await r.json();
-  if (!r.ok) throw Error(data.error || "Please try again.");
+  if (!r.ok) throw Object.assign(Error(data.error || "Please try again."), {status:r.status});
   return data;
 }
 function message(parent, text) {
@@ -37,8 +37,8 @@ function button(label, action) {
   };
   return b;
 }
-function google(label = "Continue with Google") {
-  return button(label, () => location.assign(apiPath + "google"));
+function google(label = "Continue with Google", linkInvite = false) {
+  return button(label, () => location.assign(apiPath + "google" + (linkInvite ? "?intent=link" : "")));
 }
 function form(parent, fields, submitLabel, onSubmit) {
   const f = el("form");
@@ -99,45 +99,38 @@ const logout = (destination = "/") =>
 function login(me) {
   const p = el("section", null, "panel login-panel");
   root.replaceChildren(p);
+  const params = new URLSearchParams(location.search);
+  const linkInvite = !internalConsole && me?.linked === false;
+  p.append(el("h1", internalConsole ? "Nook internal" : params.has("request") ? "Request access" : "Log in to Nook"));
+  if (linkInvite) p.append(el("p", "Connect the Google email on your invitation."));
+  p.append(google(linkInvite ? "Connect invited Google account" : "Continue with Google", linkInvite));
+  if (params.get("error") === "google") {
+    const reasons = {
+      expired: "This sign-in expired or a newer attempt was started. Choose Google again in this tab.",
+      cancelled: "Google sign-in was cancelled. You can try again.",
+      incomplete: "Google did not return a completed sign-in. Please try again.",
+      provider: "The Google sign-in service could not finish this attempt. Please try again.",
+      service: "Nook could not finish opening your account. Please try again.",
+      unverified: "Choose a Google account with a verified email address.",
+      invited_account: "Choose the Google email on your invitation, or sign out to use another account.",
+      invite_expired: "Your invitation session expired. Start again with your invitation.",
+      account_unavailable: internalConsole ? "Use an approved founder Google account." : "This account cannot open the customer portal. Contact Nook if you expected access.",
+    };
+    message(p, Object.hasOwn(reasons, params.get("reason")) ? reasons[params.get("reason")] : "Google sign-in did not finish. Please try again.");
+  }
+  if (!internalConsole) {
+    form(p, [["code", "Personal login code", true]], "Use code", async data => {
+      await api("code", data);
+      location.assign("/portal");
+    });
+  }
   if (me?.linked) {
-    const identity = me.email || me.name;
-    p.append(el("h1", "Your Nook account"), el("p", "Signed in as " + identity));
-    if (new URLSearchParams(location.search).has("error"))
-      message(p, "The last Google sign-in did not finish. Your existing Nook session is still active.");
-    p.append(button("Continue to workspace", () => location.assign("/portal")),
-      button("Sign out and switch Google account", async () => {
-        await api("logout");
-        location.assign(apiPath + "google");
-      }));
-    return;
-  }
-  if (internalConsole) {
-    p.append(el("h1", "Nook internal"), el("p", "Sign in with your founder Google account."), google());
-    if (location.search.includes("error=google")) message(p, "This account could not sign in.");
-    return;
-  }
-  const request = new URLSearchParams(location.search).has("request");
-  p.append(
-    el("h1", request ? "Request access" : "Log in to Nook"),
-    el(
-      "p",
-      request
-        ? "Verify your email with Google to request an invitation."
-        : "Sign in with your Google account or your personal login code.",
-    ),
-    google(),
-  );
-  if (location.search.includes("error=google"))
-    message(
-      p,
-      "Google sign-in did not finish. Start again in this tab, or use your personal login code.",
-    );
-  form(p, [["code", "Login code", true]], "Use code", async (data) => {
-    await api("code", data);
-    location.assign("/portal");
-  });
-
+    const resume = el("a", "Continue as " + (me.email || me.name));
+    resume.href = "/portal";
+    p.append(resume);
+  } else if (linkInvite) p.append(logout("/login"));
 }
+
 function textBlock(p, title, body) {
   p.append(el("h3", title), el("p", body));
 }
@@ -662,8 +655,17 @@ async function activity(p) {
 }
 async function boot() {
   let me;
-  try { me = await api("me"); } catch {
-    if (internalConsole) return login();
+  try { me = await api("me"); } catch (err) {
+    // Older deployments returned 403 for a missing session.
+    if (![401, 403].includes(err.status)) {
+      if (location.pathname === "/login") {
+        login();
+        message(root.querySelector(".panel"), "Nook could not check your saved session. You can still try signing in.");
+      } else {
+        root.replaceChildren(el("p", "Nook could not load your account."), button("Retry", () => location.reload()));
+      }
+      return;
+    }
   }
   if (["/login", "/admin-login"].includes(location.pathname)) return login(me);
   if (internalConsole) {
@@ -681,7 +683,7 @@ async function boot() {
   }
   if (me && (!me.linked || me.status === "pending") && location.pathname !== "/login") {
     const note = el("aside", null, "preview-banner");
-    note.append(el("span", me.linked ? "Customer workspace access pending" : "Connect your invited Google account to finish setup"), me.linked ? logout() : google("Connect Google"));
+    note.append(el("span", me.linked ? "Customer workspace access pending" : "Connect your invited Google account to finish setup"), me.linked ? logout() : google("Connect Google", true));
     if (me.linked) form(note, [["note","Company and reason for requesting access",true]], "Save request details", d => api("request",d));
     document.querySelector(".workspace-header").before(note);
   }
@@ -832,6 +834,7 @@ function founderHome(me) {
   window.addEventListener("hashchange", render);
   render();
 }
+window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 boot().catch(e=>message(root,e.message));
 
 
