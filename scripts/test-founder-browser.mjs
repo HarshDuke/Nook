@@ -30,6 +30,10 @@ try {
       if(url.pathname.startsWith('/api/')){
         const op=url.pathname.split('/').pop();
         ops.push(op);
+        if(op==='assessmentList') return route.fulfill({json:{page:[{id:'screen-1',site:'Test hangar',reference:'KXQHMR',status:'needs review'}],isDone:true}});
+        if(op==='assessmentDetail') return route.fulfill({json:{answers:{site:'Test hangar',address:'Boston',email:'example@example.org',capacity:'10',unit:'MW'},
+          reference:'KXQHMR',status:'needs review',files:[{kind:'plan',name:'Site plan.pdf'}],screen:{state:'Preliminary power screen',
+          capacity:10000,peak:4000,growth:0,headroom:6000,findings:[{level:'Missing',title:'Annual meter data',detail:'Upload a year of readings.'}]}}});
         if(op==='assessment'){
           const body=await new Response(req.postDataBuffer(),{headers:{'content-type':req.headers()['content-type']}}).formData();
           assert.equal(body.get('site'),'Harbor Cold Storage');
@@ -50,6 +54,14 @@ try {
     const menu=page.getByRole('combobox',{name:'Internal management section'});
     await page.getByRole('heading',{name:'Accounts',exact:true}).waitFor();
     assert.equal(await menu.inputValue(),'accounts');
+    await menu.selectOption('assessments');
+    await page.getByRole('heading',{name:'Preliminary power screen'}).waitFor();
+    await page.getByText('6,000 kW',{exact:true}).waitFor();
+    assert.ok(await page.getByRole('button',{name:'Load more sites'}).isHidden());
+    await page.getByText('Submitted answers',{exact:true}).click();
+    assert.ok(await page.getByText('Electric utility name',{exact:true}).count()===0);
+    await page.getByText(/Evidence and downloads/).click();
+    await page.getByRole('link',{name:'Site plan.pdf'}).waitFor();
     for(const [key,label] of [['users','Users'],['activity','Activity Log'],['view-as','View as'],['accounts','Accounts']]){
       await menu.selectOption(key);
       await page.getByRole('heading',{name:label,exact:true}).waitFor();

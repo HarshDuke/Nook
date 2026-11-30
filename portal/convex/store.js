@@ -1,3 +1,4 @@
+import { qualifyAssessment } from '../../src/assessment/review.mjs';
 import { assessmentReference } from './assessmentReference';
 import { internalMutationGeneric as mutation, makeFunctionReference } from "convex/server";
 import { ConvexError, v } from "convex/values";
@@ -323,7 +324,8 @@ export const portal = mutation({
         await scheduler.runAfter(0,makeFunctionReference("processAssessment:process"),{id,revision});
         return true;
       }
-      return {reference:await assessmentReference(db,row),answers:row.answers,status:row.status,revision:row.revision,overrides:row.overrides||{},overrideNote:row.overrideNote||"",report:row.status==="queued"?null:row.report||null,normalized:Boolean(row.profile),
+      const evidence=await Promise.all(row.files.map(async f=>({kind:f.kind,name:f.name,sha256:(await db.system.get(f.blob))?.sha256})));
+      return {screen:qualifyAssessment(row,evidence),reference:await assessmentReference(db,row),answers:row.answers,status:row.status,revision:row.revision,overrides:row.overrides||{},overrideNote:row.overrideNote||"",report:row.status==="queued"?null:row.report||null,normalized:Boolean(row.profile),
         files:row.files.map(({kind,name,size})=>({kind,name,size}))};
     }
     if (a.op === "preview") {

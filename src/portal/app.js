@@ -292,40 +292,105 @@ function wireAssessment(panel,{preview,member,submissions}) {
   }
 }
 
+const evidenceNames={plan:"Site plan",proof:"Capacity document",interval:"Interval readings",bills:"Utility bills",zdocs:"Zoning evidence"};
+function founderAnswers(row){
+  const section=el("details",null,"screen-card"), form=document.querySelector("#owner-guide").content;
+  section.append(el("summary","Submitted answers"));
+  for(const [index,group] of [...form.querySelectorAll("[data-assessment-step]")].slice(0,5).entries()){
+    const dl=el("dl",null,"screen-fields");
+    for(const field of group.querySelectorAll("[name]")){
+      if(field.type==="file" || !row.answers[field.name]?.trim()) continue;
+      const label=group.querySelector('label[for="'+field.id+'"]');
+      dl.append(el("dt",label?.firstChild.textContent.trim()||field.name),el("dd",row.answers[field.name]));
+    }
+    const heading=["Site & location","Utility & capacity","Usage & expansion","Internet & fiber","Zoning & permissions"][index];
+    section.append(el("h4",heading),dl.children.length?dl:el("p","No answers supplied."));
+  }
+  return section;
+}
+function founderModelAssumptions(report){
+  const section=el("details",null,"screen-card"), dl=el("dl",null,"screen-fields");
+  section.append(el("summary","Model inputs and assumptions"),dl);
+  function append(values){
+    for(const [key,value] of Object.entries(values||{})){
+      if(value && typeof value==="object"){append(value);continue;}
+      const label=key.replace(/([a-z])([A-Z])/g,"$1 $2");
+      dl.append(el("dt",label.charAt(0).toUpperCase()+label.slice(1)),el("dd",value??"Unknown"));
+    }
+  }
+  dl.append(el("dt","Model version"),el("dd",report.version));
+  append(report.inputs);append(report.assumptions);
+  return section;
+}
+
 async function founderAssessments(panel) {
+  panel.classList.add("assessment-desk");
   panel.append(el("h1","Site assessments"));
-  const list=el("div"), detail=el("section");
-  panel.append(list,detail);
+  const layout=el("div",null,"screen-layout"), sidebar=el("aside",null,"screen-index");
+  const list=el("div"), detail=el("section",null,"screen-detail");
+  detail.setAttribute("aria-label","Assessment detail");
+  sidebar.append(el("h2","Submitted sites"),list);layout.append(sidebar,detail);panel.append(layout);
+  let selected,sequence=0,timer;
+  const controls=new Map();
+  const kw=n=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:1})+" kW":"Unknown";
+  const money=n=>n.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
   async function open(id){
+    const ticket=++sequence;
+    clearTimeout(timer);
+    if(selected!==id){
+      selected=id;detail.replaceChildren(el("p","Loading assessment…"));
+      for(const [key,btn] of controls) btn.setAttribute("aria-pressed",String(key===id));
+    }
     const row=await api("assessmentDetail",{id});
-    detail.replaceChildren(el("h2",row.answers.site),el("p","Reference "+row.reference+" · "+row.status+" · "+row.answers.email));
-    const raw=el("details"), answers=el("dl");
-    raw.append(el("summary","Original answers"),answers);
-    for(const [key,value] of Object.entries(row.answers)) if(value) answers.append(el("dt",key),el("dd",value));
-    detail.append(raw);
-    function download(index,name){
-      const link=el("a",name);
+    if(ticket!==sequence||!panel.isConnected)return;
+    const {screen,report}=row;
+    const selectedButton=controls.get(id);
+    if(selectedButton) selectedButton.querySelector("small").textContent=row.reference+" · "+row.status;
+    const header=el("header",null,"screen-heading");
+    const title=el("div"); title.append(el("h2",row.answers.site),el("p",[row.answers.address,row.answers.email].filter(Boolean).join(" · ")));
+    header.append(title,el("b",row.reference,"screen-code"));detail.replaceChildren(header);
+    const summary=el("section",null,"screen-card");
+    summary.append(el("h3",screen.state));
+    const metrics=el("div",null,"screen-metrics");
+    for(const [label,value,source] of [
+      ["Grid connection",screen.capacity,row.overrides?.capacityKW!=null?"Founder input":"Submitted limit"],
+      ["Peak demand",screen.peak,screen.metered?"Metered maximum":"Reported peak"],
+      ["Planned load",screen.growth,"Additional coincident load"],
+      ["Peak headroom",screen.headroom,screen.disputed?"Verify before using":"Before reserve and overhead"]
+    ]){
+      const card=el("div");card.append(el("small",label),el("strong",kw(value)),el("span",source));metrics.append(card);
+    }
+    summary.append(metrics);detail.append(summary);
+    const findings=el("section",null,"screen-card");
+    findings.append(el("h3","Items to resolve"));
+    if(!screen.findings.length) findings.append(el("p","No issues found by the automated checks."));
+    for(const item of screen.findings){
+      const line=el("div",null,"screen-finding"), copy=el("div");
+      copy.append(el("strong",item.title),el("p",item.detail));line.append(el("b",item.level,"screen-level "+item.level.toLowerCase()),copy);findings.append(line);
+    }
+    detail.append(findings);
+    const results=el("section",null,"screen-card");
+    results.append(el("h3","Capacity and returns"));
+    if(report?.scenarios?.length){
+      const grid=el("div",null,"screen-table");results.append(grid);
+      table(grid,["Battery scenario","IT load","Battery power","Upfront cost","Annual revenue","Annual cash flow","Annual cash ROI"],report.scenarios.map(s=>[
+        s.name,kw(s.itKW),kw(s.batteryKW),s.finance?money(s.finance.investment):"Pending",s.finance?money(s.finance.revenue):"Pending",
+        s.finance?money(s.finance.contribution):"Pending",s.finance?.cashReturn!=null?(100*s.finance.cashReturn).toFixed(1)+"%":"Pending"
+      ]));
+      results.append(el("p","Illustrative project returns using the assumptions below."));
+    }else results.append(el("p",row.status==="queued"?"The model is running. Results will appear here.":"Battery sizing and ROI are pending. Review the flagged inputs above."));
+    detail.append(results,founderAnswers(row));
+    const evidence=el("details",null,"screen-card");evidence.append(el("summary","Evidence and downloads · "+row.files.length+" uploaded"));
+    function download(index,name,label){
+      const line=el("div",null,"screen-file"),link=el("a",name);
       link.href="/api/internal/assessmentDownload?"+new URLSearchParams({id,index});
-      const paragraph=el("p");paragraph.append(link);detail.append(paragraph);
+      line.append(el("small",label),link);evidence.append(line);
     }
-    row.files.forEach((file,index)=>download(index,file.kind+" · "+file.name));
-    if(row.normalized) download("profile","Download normalized interval data");
-    const report=row.report;
-    if(report){
-      for(const issue of report.gaps) detail.append(el("p",issue));
-      if(report.inputs?.headroomKW!=null) detail.append(el("p","Peak headroom · "+Math.round(report.inputs.headroomKW).toLocaleString()+" kW"));
-      if(report.scenarios.length){
-        detail.append(el("h3","Illustrative project returns"));
-        const usd=n=>n.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
-        table(detail,["Scenario","IT kW","Capital","Annual revenue","Annual cash flow","Annual cash ROI"],report.scenarios.map(s=>[
-          s.name,Math.round(s.itKW).toLocaleString(),s.finance?usd(s.finance.investment):"—",s.finance?usd(s.finance.revenue):"—",
-          s.finance?usd(s.finance.contribution):"—",s.finance?.cashReturn!=null?(100*s.finance.cashReturn).toFixed(1)+"%":"—"
-        ]));
-      }
-      const inputs=el("details");
-      inputs.append(el("summary","Model inputs and assumptions"),el("pre",JSON.stringify({version:report.version,inputs:report.inputs,assumptions:report.assumptions},null,2)));
-      detail.append(inputs);
-    }
+    row.files.forEach((f,i)=>download(i,f.name,evidenceNames[f.kind]||f.kind));
+    if(row.normalized) download("profile","Download normalized interval data","Processed data");
+    if(!row.files.length) evidence.append(el("p","No files submitted."));
+    detail.append(evidence);
+    if(report)detail.append(founderModelAssumptions(report));
     const settings=el("details"), settingsForm=el("form");
     settings.append(el("summary","Adjust model inputs"),el("p","Use verified values from site documents. Original answers are retained."),settingsForm);
     for(const [key,label] of [["capacityKW","Approved connection (kW)"],["futureKW","Planned coincident load (kW)"],
@@ -343,19 +408,27 @@ async function founderAssessments(panel) {
       }catch(e){message(settingsForm,e.message);}finally{save.disabled=false;}
     };
     if(row.overrideNote) settings.append(el("p","Last change · "+row.overrideNote));
-    detail.append(settings);
-    detail.append(button("Refresh results",()=>open(id)),button("Reprocess original data",async()=>{await api("assessmentRetry",{id});await open(id);}));
+    settings.classList.add("screen-card");detail.append(settings);
+    const actions=el("div",null,"screen-actions");
+    actions.append(button("Refresh",()=>open(id)),button("Reprocess data",async()=>{await api("assessmentRetry",{id});await open(id);}));detail.append(actions);
+    if(row.status==="queued"){
+      timer=setTimeout(()=>{
+        if(panel.isConnected && ticket===sequence && !detail.querySelector("details[open]")) open(id).catch(e=>message(detail,e.message));
+      },5000);
+    }
   }
   let cursor=null;
   async function more(){
     const page=await api("assessmentList",{cursor});
-    for(const row of page.page) list.append(button(row.site+" · "+row.reference+" · "+row.status,()=>open(row.id)));
-    if(!page.page.length && !cursor) list.append(el("p","No assessments submitted yet."));
-    cursor=page.continueCursor;
-    loadMore.hidden=page.isDone;
+    for(const row of page.page){
+      const btn=button("",()=>open(row.id));btn.append(el("strong",row.site),el("small",row.reference+" · "+row.status));
+      btn.setAttribute("aria-pressed","false");controls.set(row.id,btn);list.append(btn);
+    }
+    loadMore.hidden=page.isDone;cursor=page.continueCursor;
+    if(!selected && page.page.length) await open(page.page[0].id);
+    else if(!controls.size) detail.append(el("p","New site assessments will appear here."));
   }
-  const loadMore=button("Load more assessments",more);
-  panel.insertBefore(loadMore,detail);
+  const loadMore=button("Load more sites",more);loadMore.hidden=true;sidebar.append(loadMore);
   await more();
 }
 
