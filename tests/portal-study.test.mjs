@@ -31,7 +31,7 @@ test('Excel exports require approved Sky Harbour access and uploads require an i
     SITE_ASSETS: {fetch: async () => new Response(study)},
     DB: {prepare: () => ({bind: () => ({first: async () => ({present: 1})})})},
   };
-  let me = {linked: true, status: 'approved', company: 'Sky Harbour sample'};
+  let me = {linked: true, status: 'approved', company: 'Other'};
   const reports = [{site: 'Sugar Land Regional Airport'}, {site: 'Nashville International Airport'}];
   t.mock.method(globalThis, 'fetch', async url => Response.json(url.pathname.endsWith('/me') ? me : reports));
   const request = (path, {host = app, method = 'GET', origin = host, cookie = 'session', body} = {}) => worker.fetch(
@@ -41,7 +41,13 @@ test('Excel exports require approved Sky Harbour access and uploads require an i
 
   assert.equal((await request(download, {method: 'POST', cookie: ''})).status, 401);
   assert.equal((await request(download, {method: 'POST'})).status, 403);
-  assert.equal(await (await request('/site-files/study.html')).text(), study);
+  assert.equal((await request('/site-files/study.html')).status, 403);
+  me.company = 'Sky Harbour sample';
+  assert.equal(await (await request('/site-files/study.html')).text(), '<footer id="study-download">Excel</footer>');
+  assert.equal((await request(download, {method: 'POST', body: '{}'})).status, 400);
+  me.status = 'pending';
+  assert.equal((await request(download, {method: 'POST', body: '{}'})).status, 403);
+  me.status = 'approved';
   me.company = 'Sky Harbour';
   assert.equal((await request(download, {method: 'POST', origin: 'https://external.example'})).status, 403);
   assert.equal((await request(download, {method: 'POST', body: '{"rackId":{}}'})).status, 400);
