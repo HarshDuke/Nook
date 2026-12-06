@@ -165,9 +165,10 @@ async function serveStudy(request, env, path) {
    return r.ok ? r.json() : null;
  }
  const me = await portal('me');
- if (!me?.linked || me.status !== 'approved' || (!me.admin && !['Sky Harbour','Sky Harbour sample'].includes(me.company))) return json({error:'Report unavailable'},403);
+ const skyHarbourMember = ['Sky Harbour','Sky Harbour sample'].includes(me?.company);
+ if (!me?.linked || me.status !== 'approved' || (!me.admin && !skyHarbourMember)) return json({error:'Report unavailable'},403);
  if (upload) return me.admin ? manageStudyWorkbook(request, env.DB) : json({error:'Unavailable'},403);
- const canDownload=internal ? me.admin || me.company==='Sky Harbour' : me.company==='Sky Harbour';
+ const canDownload=skyHarbourMember || (internal && me.admin);
  if (download && !canDownload) return json({error:'Unavailable'},403);
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
