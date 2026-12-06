@@ -1,23 +1,183 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sky Harbour · Project potential</title><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sky Harbour · Project potential</title><link rel="stylesheet" href="/nook-studies/comparison-waterfall.css"><style>
 :root{color-scheme:light;--ink:#193f31;--paper:#faf9f3;--line:#d7dbcd;--sage:#e4edda;--muted:#53665b}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:20px clamp(16px,4vw,54px) 70px}header,.tools,.line,.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid var(--line);padding-bottom:12px}header a{color:inherit;font-size:14px}.logo{font:bold 38px/1 Georgia;letter-spacing:-3px}.logo i{display:inline-block;background:#a7bc78;width:8px;height:8px;margin-left:4px}.tools{flex-wrap:wrap;margin:24px 0 8px}select,input,button{font:inherit;color:inherit}input,select{border:1px solid #aeb9a9;border-radius:6px;padding:7px;background:#fffefa;max-width:100%}h1,h2,h3{font-family:Georgia,serif;font-weight:400;margin:0}h1{font-size:clamp(36px,5vw,62px);letter-spacing:-2px}h2{font-size:25px}p{margin:8px 0 15px}.muted,small{color:var(--muted)}fieldset{border:0;padding:0;margin:28px 0 18px}legend{font-weight:650;margin-bottom:9px}.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.choices button{cursor:pointer;text-align:left;background:#fffefa;border:1px solid var(--line);border-radius:9px;padding:13px}.choices button[aria-pressed=true]{background:var(--sage);border:2px solid #456b4b;padding:12px}.choices strong,.choices small{display:block}.choices strong{font:clamp(20px,3vw,35px) Georgia;margin:6px 0}.choices small{font-size:13px}.hero{padding:18px 22px;background:#1e4435;color:#f9faed;border-radius:10px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}.hero b{font:clamp(29px,5vw,50px) Georgia}.hero span{font-size:14px}details{border-bottom:1px solid var(--line)}summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer;padding:17px 0;font-weight:620}summary::-webkit-details-marker{display:none}summary::after{content:'+';font:24px Georgia;color:#69816a}details[open]>summary::after{content:'−'}summary output{margin-left:auto;text-align:right;font-weight:450}.body{padding:0 0 18px;max-width:82ch}.line{border-top:1px solid var(--line);padding:7px 0}.inputs{margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}.inputs input{display:block;width:100%}.inputs label{font-size:14px}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a76a28}footer{margin-top:24px;font-size:13px}@media(max-width:540px){.choices{gap:4px}.choices button{padding:8px}.choices button[aria-pressed=true]{padding:7px}.choices small{font-size:11px}.hero{flex-wrap:wrap}summary{font-size:14px}}
 
-main{max-width:1220px}.tools{margin:14px 0}.tools label{font-size:14px}h1{font-size:44px}.setup{padding:18px 22px;background:#eff2e9;border-radius:12px;margin:24px 0}.setup label{display:flex;align-items:center;justify-content:space-between;max-width:450px;font-size:14px;padding:4px 0}.setup input,.setup select{width:160px;font-size:14px}.actions{display:flex;gap:8px;margin-top:12px}.actions button,dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:9px 17px;cursor:pointer;font-weight:600}.actions button:disabled{opacity:.65}summary{font-size:21px}summary output{font-size:16px}dialog{width:min(590px,94vw);max-height:85vh;border:1px solid var(--line);border-radius:16px;color:var(--ink);background:var(--paper);padding:24px}dialog::backdrop{background:#132d2399}.setup small{display:block;margin-top:6px}#status:empty{display:none}@media(max-width:850px){.charts{grid-template-columns:1fr}.chart{max-width:600px}.chart svg{max-height:230px}summary{font-size:18px}}
-.scenario-scroll{overflow-x:auto}.scenario-line,.scenario-line>div,.scenario-line label{display:flex;align-items:center;gap:5px}.scenario-line{gap:16px;min-width:max-content;padding:8px 0 3px}.scenario-line button,.change-tab{border:1px solid #9aa996;border-radius:7px;background:#fffefa;color:var(--ink);padding:7px 12px;cursor:pointer}.scenario-line button[aria-pressed=true]{background:#244a36;color:white}.setup .scenario-line input{width:59px}.setup em,.facts{font-size:13px;color:var(--muted)}.facts{margin:13px 0}.facts span{margin:0 8px}.change-tab{display:flex;justify-content:space-between;width:100%;text-align:left;font-size:16px;font-weight:600;margin:0 0 14px}.setup{margin-bottom:8px}textarea{width:100%;font:inherit;display:block;margin:9px 0}#request label{display:block;margin-top:14px}@media(max-width:600px){.scenario-line{gap:5px}.scenario-line button{padding:6px 5px;font-size:13px}.setup .scenario-line input{width:43px}.setup{padding:14px 10px}}
+main{max-width:1220px}.tools{margin:14px 0}.tools label{font-size:14px}h1{font-size:44px}
+.facts{font-size:13px;color:var(--muted);margin:13px 0}.facts span{margin:0 8px}#status:empty{display:none}
+summary{font-size:21px}summary output{font-size:16px}
+dialog{width:min(590px,94vw);max-height:85vh;border:1px solid var(--line);border-radius:16px;color:var(--ink);background:var(--paper);padding:24px}
+dialog::backdrop{background:#132d2399}
+dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:9px 17px;cursor:pointer;font-weight:600}
+@media(max-width:850px){summary{font-size:18px}}
+.cluster-heading{margin:1.4rem 0 .5rem}.site-minimum span{font-weight:400}.cost-detail{border-bottom:0}.cost-detail>summary.line{justify-content:flex-start;font:inherit}.cost-detail>summary.line b{margin-left:auto}.cost-detail>summary::after{content:'+'}.cost-detail[open]>summary::after{content:'−'}.cost-component{padding-inline-start:1rem;color:var(--muted);font-size:.92em}
 
-.charts{display:block;overflow-x:auto;margin:22px 0 28px}
-.charts table{width:100%;min-width:580px;border-collapse:collapse;table-layout:fixed;font-size:14px}
-.charts th,.charts td{padding:0 12px;border:0;text-align:left}
-.charts thead th{font-weight:650;vertical-align:bottom;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.charts th:first-child{width:23%;padding-left:0}
-.charts tr>*+*{border-left:1px dotted #bdc8bc}
-.charts tbody th{font-weight:450}.charts tbody tr:last-child th,.charts tbody tr:last-child span{font-weight:700}
-.charts td>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
-.charts td svg{display:block;width:100%;height:36px}.charts td span{min-width:6em;text-align:right;font-variant-numeric:tabular-nums}
-.scenario-note{display:block;margin:3px 0 16px}
-.scenario-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,3vw,40px);min-width:0}
-.scenario-line>div{gap:8px}.scenario-line .choice{padding:8px 14px;border-radius:20px;font-weight:600;line-height:1.25;white-space:nowrap}
-.scenario-line>.choice{justify-self:start}.scenario-line label{gap:3px}
-.setup .scenario-line input{width:4em;border-radius:6px;padding:6px}
-@media(max-width:730px){.scenario-line{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.charts th,.charts td{padding-right:6px;padding-left:6px}}
-#historyDialog form{float:right}#historyDialog nav{margin:12px 0}#historyDialog [aria-pressed=false]{background:transparent;color:var(--ink);border:1px solid var(--line)}.history-controls{display:flex;gap:10px;margin:12px 0}.history-controls [hidden]{display:none}.history-rows{overflow:auto;max-height:40vh}.history-rows table{width:100%;text-align:left;font-variant-numeric:tabular-nums}.history-rows td{padding:3px}.history-rows td:nth-child(2){width:40%}.history-rows td:last-child{text-align:right}.history-rows i,.capacity-step i{display:block;height:8px;background:#568064;border-radius:2px}.history-link{border:0;background:transparent;color:#184633;text-decoration:underline;cursor:pointer;padding:6px 0;font:inherit}.capacity-step{display:grid;grid-template-columns:minmax(0,1fr) minmax(50px,24%) auto;align-items:center;gap:12px;padding:7px 0;border-bottom:1px dotted var(--line)}.site-minimum{margin:22px 0 4px}.history-rows th{position:sticky;top:0;background:var(--paper)}#historyDialog{width:min(860px,96vw)}#energyScroll{overflow-x:auto;margin-top:8px;overscroll-behavior-x:contain;border-bottom:1px solid var(--line)}#energyPlot{display:block;height:178px;max-width:none}#energyReading{display:block;font:600 15px system-ui;margin-top:10px}.energy-scrub{display:flex;align-items:center;gap:10px;margin-top:10px}.energy-scrub input{flex:1}#energyBasis{font-size:13px}#historyDialog .history-controls label[hidden]{display:none}.site-minimum{display:block;font-weight:700}.cluster-heading{margin:1.4rem 0 .5rem}.site-minimum span{font-weight:400}.cost-detail{border-bottom:0}.cost-detail>summary.line{justify-content:flex-start;font:inherit}.cost-detail>summary.line b{margin-left:auto}.cost-detail>summary::after{content:'+'}.cost-detail[open]>summary::after{content:'−'}.cost-component{padding-inline-start:1rem;color:var(--muted);font-size:.92em}
-</style><main><header><span class="logo">nook<i></i></span><a id="workspace" href="/portal#studies">Sky Harbour workspace</a></header><div class="tools"><h1>Summary</h1><label>Campus <select id="campus"></select></label></div><div class="charts" id="charts"></div><form class="setup" id="setup"><h2>Scenarios</h2><em class="scenario-note">Choose site characteristics and level of battery backup. Click Calculate each time to see updated results.</em><div class="scenario-scroll"><div class="scenario-line" role="group" aria-label="Battery scenario"><button type="button" class="choice" aria-pressed="true">No Battery</button><div><button type="button" class="choice" aria-pressed="false">Low Battery</button><span>10%</span></div><div><button type="button" class="choice" aria-pressed="false">High Battery</button><span>50%</span></div></div></div><p class="facts">Interconnection <b id="service"></b> <span>·</span> Maximum usage <b id="peak"></b></p><div class="actions"><button id="calculate">Calculate</button></div><small id="status" role="status"></small></form><button id="change" class="change-tab">Change Site Characteristics <span aria-hidden="true">↗</span></button><dialog id="changeDialog"><form id="request"><h2>Change Site Characteristics</h2><label for="note">Please enter what changed about your site, and we will be in touch with you.</label><textarea id="note" required maxlength="4000" rows="5"></textarea><div class="actions"><button id="cancel" type="button">Cancel</button><button id="send">Send</button></div><small id="requestStatus" role="status"></small></form></dialog><dialog id="rackNotice" aria-labelledby="rackNoticeTitle"><h2 id="rackNoticeTitle">Not currently available.</h2><p id="rackAlternative" hidden><strong>GB200 NVL36</strong><br>36 Blackwell GPUs in one rack with 9 dual GB200 compute nodes. <a href="https://developer.nvidia.com/blog/nvidia-gb200-nvl72-delivers-trillion-parameter-llm-training-and-real-time-inference/" target="_blank" rel="noopener noreferrer">NVIDIA architecture guide ↗</a></p><p>Reach out to Nook to see if this is an option.</p><form method="dialog"><button>Close</button></form></dialog><dialog id="historyDialog" aria-labelledby="energyTitle"><form method="dialog"><button aria-label="Close consumption history">Close</button></form><h2 id="energyTitle">Energy consumption</h2><strong id="energyCampus"></strong><p id="energyBasis"></p><nav aria-label="Consumption period"><button data-period="Yearly">Yearly</button> <button data-period="Monthly">Monthly</button> <button data-period="Daily">Daily</button></nav><div class="history-controls"><label>Year <select id="energyYear"></select></label><label>Month <input type="month" id="energyMonth"></label><label>Day <input type="date" id="energyDay"></label></div><strong id="energyTotal"></strong><output id="energyReading" aria-live="off"></output><div id="energyScroll" tabindex="0" aria-label="Scrollable consumption chart"><svg id="energyPlot" role="img" aria-label="Energy consumption over time"></svg></div><label class="energy-scrub">Inspect point <input id="energyCursor" type="range" min="0" step="1"></label></dialog><div id="sections"></div></main><script id="data" type="application/json">PORTFOLIO_JSON</script><script type="module" src="/nook-studies/site-detail.js"></script></html>
+.study-controls{padding-bottom:26px;border-bottom:1px solid var(--line)}
+.study-controls .tools{margin:0 0 20px}
+.study-controls .tools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.study-controls form{display:grid;gap:5px}
+.study-controls .reset-controls{justify-self:end;border:1px solid #9aa996;border-radius:6px;background:transparent;min-height:44px;padding:6px 12px;font-size:13px;cursor:pointer}
+.study-controls form label{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,3fr) 4.75rem;align-items:center;gap:8px 16px;min-height:44px;font-size:14px;font-weight:600}
+.chip-input{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,3fr) 4.75rem;align-items:center;gap:8px 16px;margin-bottom:8px;font-size:14px;font-weight:600}
+.chip-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:min(100%,23rem);padding:4px;background:#e8eee1;border:1px solid var(--line);border-radius:9px}
+.study-controls form .chip-choice{position:relative;display:block;min-height:0;cursor:pointer}
+.chip-choice input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.chip-choice span{display:grid;place-items:center;min-height:44px;padding:4px 7px;text-align:center;border-radius:6px}
+.chip-choice input:checked+span{color:#fffefa;background:#244a36}
+.chip-choice input:focus-visible+span{outline:2px solid #a76a28;outline-offset:2px}
+.study-controls input[type=range]{width:100%;min-width:0;height:44px;padding:0;margin:0;border:0;background:transparent;accent-color:#37654f;cursor:pointer}
+.study-controls output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.study-controls [hidden]{display:none}
+.retrofit-options{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,34rem)}
+.retrofit-options .chip-choice span{align-content:center;font-size:13px}
+.retrofit-options small{font-weight:400;color:inherit}
+.retrofit-explainer{grid-column:2 / -1;margin:0}
+.pue-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,3fr) 4.75rem;align-items:start;gap:0 16px;font-size:14px;font-weight:600}
+.study-controls form .pue-row label{display:block;padding-top:12px;min-height:0}
+.pue-row output{padding-top:12px}
+.pue-track{min-width:0;display:grid}
+.study-controls .pue-track input{height:38px}
+.pue-markers{position:relative;height:34px;margin-inline:8px}
+.pue-markers button{position:absolute;transform:translateX(-50%);border:0;background:transparent;padding:0 2px;color:var(--muted);text-align:center;white-space:nowrap;font-size:11px;line-height:1.15;cursor:pointer}
+.pue-markers button::before{content:'';display:block;margin:0 auto 3px;width:1px;height:4px;background:#9aa996}
+.pue-markers button[aria-pressed=true]{font-weight:750;color:var(--ink)}
+#battery-status{margin:2px 0 8px}
+.financial-summary{margin-top:24px}
+.financial-summary h2{font-size:32px;margin-bottom:12px}
+.investment{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;background:#e8eee1;border-radius:10px;padding:15px 18px}
+.investment span{display:block;font-weight:600;font-size:14px}
+.investment strong{display:block;font:400 clamp(30px,5vw,44px)/1.2 Georgia,serif}
+.investment p{margin:0;color:var(--muted);font-size:14px}
+.return-table{width:100%;border-collapse:collapse;margin-top:14px;table-layout:fixed;font-variant-numeric:tabular-nums}
+.return-table th,.return-table td{padding:11px 8px;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere}
+.return-table th:first-child{text-align:left;padding-inline-start:0;width:42%}
+.return-table th:last-child,.return-table td:last-child{padding-inline-end:0}
+.return-table thead th{font-size:13px;color:var(--muted)}
+.return-table tbody th{font-weight:500}
+.return-table td{font-weight:650}
+.metric-unit{white-space:nowrap}
+.model-note,#status{color:var(--muted);font-size:13px;margin:10px 0}
+.model-note:empty,#status:empty{display:none}
+.model-assumptions summary{font-size:16px}
+.model-assumptions dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:0 0 12px;font-size:14px}
+.model-assumptions dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.energy-filters{display:flex;gap:8px 16px;flex-wrap:wrap;margin:8px 0 12px}
+.energy-filters label{display:grid;gap:3px;font-size:13px;font-weight:600}
+.energy-filters label[hidden]{display:none}
+.energy-filters input,.energy-filters select{min-height:40px}
+.energy-legend{display:flex;gap:5px 18px;flex-wrap:wrap;font-size:13px;margin:0 0 8px}
+.energy-legend span::before{content:'';display:inline-block;vertical-align:middle;width:20px;margin-right:6px;border-top:2px solid #295e48}
+.energy-legend .after::before{border-top:2px dashed #a2582c}
+.energy-legend [hidden]{display:none}
+.energy-chart-frame svg{display:block;width:100%;height:238px}
+.energy-inspect{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:13px}
+.energy-inspect input{flex:1;min-width:100px;accent-color:#37654f}
+.energy-inspect output{flex-basis:100%;color:var(--muted)}
+@media(max-width:540px){.study-controls form label,.pue-row{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.study-controls input[type=range]{grid-row:2;grid-column:1/-1}.study-controls output{grid-row:1;grid-column:2}.chip-input{grid-template-columns:1fr;gap:6px}.retrofit-explainer{grid-column:1}.pue-track{grid-row:2;grid-column:1/-1}.pue-track .pue-markers{grid-row:3;grid-column:1/-1}}
+@media(max-width:480px){.tools h1{font-size:36px}.study-controls .tools{align-items:flex-start}.return-table th,.return-table td{font-size:13px;padding-inline:4px}.return-table thead th{font-size:12px}.metric-unit{white-space:normal}}
+</style>
+<main>
+  <header><span class="logo">nook<i></i></span><a id="workspace" href="/portal#studies">Sky Harbour workspace</a></header>
+  <p id="model-unavailable">The financial model is unavailable. Contact the Nook team for access.</p>
+  <section class="study-controls" id="study-controls" aria-labelledby="control-heading" hidden>
+    <div class="tools"><h1 id="control-heading">Control panel</h1><label>Campus <select id="campus"></select></label></div>
+    <form id="study-inputs">
+      <div class="chip-input">
+        <span id="chip-label">Chip model</span>
+        <div class="chip-options" role="radiogroup" aria-labelledby="chip-label">
+          <label class="chip-choice"><input type="radio" name="chip" value="h100" checked><span>NVIDIA H100</span></label>
+          <label class="chip-choice"><input type="radio" name="chip" value="b200"><span>NVIDIA B200</span></label>
+        </div>
+      </div>
+      <label for="connection"><span id="connection-label">Interconnection size</span><input id="connection" aria-labelledby="connection-label" type="range" min="0.1" max="50" step="0.1" value="10"><output id="connection-value" for="connection" aria-hidden="true">10 MW</output></label>
+      <label for="peak-shave" id="peak-shave-row"><span id="peak-shave-label">Battery peak shave target</span><input id="peak-shave" aria-labelledby="peak-shave-label" type="range" min="0" max="100" step="1" value="20"><output id="peak-shave-value" for="peak-shave" aria-hidden="true">20%</output></label>
+      <p id="battery-status" class="model-note" role="status"></p>
+      <div class="chip-input" id="retrofit-row" hidden>
+        <span id="retrofit-label">Site retrofit capex</span>
+        <div class="chip-options retrofit-options" id="retrofit-options" role="radiogroup" aria-labelledby="retrofit-label" aria-describedby="retrofit-explainer"></div>
+        <p id="retrofit-explainer" class="model-note retrofit-explainer">Estimated upfront cost to adapt the campus for compute. The model multiplies the local construction cost per MW of IT by the deployed design IT load, then applies the selected percentage.</p>
+      </div>
+      <div class="pue-row" id="pue-row" hidden>
+        <label for="pue">PUE</label>
+        <div class="pue-track">
+          <input id="pue" type="range" min="1" max="2" step="0.01" value="1.4" aria-describedby="pue-description">
+          <div class="pue-markers" id="pue-markers" role="group" aria-label="PUE benchmarks"></div>
+        </div>
+        <output id="pue-value" for="pue" aria-hidden="true">1.40</output>
+        <p id="pue-description" class="model-note retrofit-explainer">Power usage effectiveness is total facility power divided by IT power. Lower PUE leaves more power for compute.</p>
+      </div>
+      <label for="debt"><span id="debt-label">Debt financing</span><input id="debt" aria-labelledby="debt-label" type="range" min="0" max="100" step="1" value="50"><output id="debt-value" for="debt" aria-hidden="true">50%</output></label>
+      <label for="interest"><span id="interest-label">Annual interest rate</span><input id="interest" aria-labelledby="interest-label" type="range" min="0" max="25" step="0.1" value="8"><output id="interest-value" for="interest" aria-hidden="true">8%</output></label>
+      <label for="utilization"><span id="utilization-label">Commercial utilization</span><input id="utilization" aria-labelledby="utilization-label" type="range" min="0" max="100" step="1" value="75"><output id="utilization-value" for="utilization" aria-hidden="true">75%</output></label>
+      <label for="gpu-rate"><span id="gpu-rate-label">Rate per GPU-hour</span><input id="gpu-rate" aria-labelledby="gpu-rate-label" type="range" min="0" max="20" step="0.01" value="0"><output id="gpu-rate-value" for="gpu-rate" aria-hidden="true"></output></label>
+      <label for="residual"><span id="residual-label">Residual value (% of server capex)</span><input id="residual" aria-labelledby="residual-label" type="range" min="0" max="100" step="1" value="10"><output id="residual-value" for="residual" aria-hidden="true">10%</output></label>
+      <button type="reset" class="reset-controls">Reset to defaults</button>
+    </form>
+  </section>
+  <section class="financial-summary" id="financial-summary" aria-labelledby="summary-heading" hidden>
+    <h2 id="summary-heading">Summary</h2>
+    <p id="status" role="status"></p>
+    <div class="investment">
+      <div><span>Initial modeled capex</span><strong id="capex">—</strong></div>
+      <p id="deployment"></p>
+    </div>
+    <table class="return-table" aria-label="Project and equity returns">
+      <thead><tr><th scope="col">Metric</th><th scope="col">Unlevered project</th><th scope="col">Levered equity</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Annualized IRR</th><td id="project-irr">—</td><td id="equity-irr">—</td></tr>
+        <tr><th scope="row">Payback</th><td id="project-payback">—</td><td id="equity-payback">—</td></tr>
+        <tr><th scope="row">Cash breakeven utilization</th><td id="project-utilization">—</td><td id="equity-utilization">—</td></tr>
+        <tr><th scope="row">Cash breakeven rent<span class="metric-unit"> per GPU-hour</span></th><td id="project-rent">—</td><td id="equity-rent">—</td></tr>
+      </tbody>
+    </table>
+    <p id="returns-note" class="model-note"></p>
+    <details class="model-assumptions" id="campus-energy" hidden>
+      <summary>Campus energy history</summary>
+      <p id="energy-status" class="model-note" role="status"></p>
+      <div id="energy-content" hidden>
+        <div class="energy-filters">
+          <label for="energy-period">View<select id="energy-period"><option value="day">Daily</option><option value="month">Monthly</option><option value="year">Yearly</option></select></label>
+          <label for="energy-year">Year<select id="energy-year"></select></label>
+          <label for="energy-month" id="energy-month-row" hidden>Month<input id="energy-month" type="month"></label>
+          <label for="energy-day" id="energy-day-row">Date<input id="energy-day" type="date"></label>
+        </div>
+        <p id="energy-basis" class="model-note"></p>
+        <p id="energy-peaks"></p>
+        <div class="energy-legend"><span>Before · campus load</span><span class="after" id="energy-after">After · grid draw</span></div>
+        <div class="energy-chart-frame"><svg id="energy-chart" role="img"></svg></div>
+        <label class="energy-inspect" for="energy-index">Inspect point
+          <input id="energy-index" type="range" min="0" value="0" step="1">
+          <output id="energy-reading" for="energy-index"></output>
+        </label>
+      </div>
+    </details>
+    <details class="model-assumptions" id="cash-flow-waterfall">
+      <summary>Cash flow waterfall</summary>
+      <p id="cash-flow-note" class="model-note"></p>
+      <div id="cash-flow-stages">
+        <section class="cash-flow-stage" data-cash-flow="investment" aria-labelledby="investment-heading">
+          <h4 id="investment-heading">Initial investment</h4>
+          <p class="model-note">Month 0. Debt funding reduces the upfront cash paid by equity.</p>
+          <div class="charts"></div>
+        </section>
+        <section class="cash-flow-stage" data-cash-flow="operation" aria-labelledby="operation-heading">
+          <h4 id="operation-heading">Operating month</h4>
+          <p class="model-note">A typical operating month. Interest is paid by equity.</p>
+          <div class="charts"></div>
+        </section>
+        <section class="cash-flow-stage" data-cash-flow="exit" aria-labelledby="exit-heading">
+          <h4 id="exit-heading">Exit month</h4>
+          <p class="model-note">Both columns include residual proceeds, and equity repays the outstanding principal.</p>
+          <div class="charts"></div>
+        </section>
+      </div>
+    </details>
+    <details class="model-assumptions">
+      <summary>Model assumptions</summary>
+      <dl id="assumptions"></dl>
+      <p class="model-note">Cash breakeven covers recurring electricity and staffing costs, plus interest for equity. Principal repayment and residual proceeds are included in returns at exit. Taxes, working capital, and financing fees are excluded.</p>
+    </details>
+    <details class="model-assumptions">
+      <summary>Operating detail</summary>
+      <dl id="operating-detail"></dl>
+    </details>
+  </section>
+</main><script id="data" type="application/json">PORTFOLIO_JSON</script><script type="module" src="/nook-studies/site-detail.js"></script></html>

@@ -1,0 +1,174 @@
+function bisect(fn, low, high) {
+  const positiveAtLow = fn(low) > 0;
+  for (let i = 0; i < 90; i++) {
+    const mid = low + (high - low) / 2;
+    const value = fn(mid);
+    if (value === 0) return mid;
+    if ((value > 0) === positiveAtLow) low = mid;
+    else high = mid;
+  }
+  return low + (high - low) / 2;
+}
+
+function annualizedIRR(initial, monthly, final, term) {
+  if (initial >= 0) return {irr: null, multipleIRRs: false};
+  // Solve for the positive monthly discount factor q = 1 / (1 + monthly IRR).
+  const cash = [initial, ...Array(term - 1).fill(monthly), final];
+  const value = q => q <= 1
+    ? cash.reduceRight((sum, flow) => sum * q + flow, 0)
+    : cash.reduce((sum, flow) => sum / q + flow, 0); // NPV divided by q^term
+  const upperBound = fn => {
+    let hi = 1;
+    while (fn(hi) < 0 && hi < 2 ** 52) hi *= 2;
+    return hi;
+  };
+  let roots;
+  if (final < 0 && monthly > 0) {
+    // An exit balloon can make the NPV polynomial rise and then fall.
+    const negativeScaledDerivative = q => {
+      let scaled = term * final;
+      for (let month = 1; month < term; month++) {
+        scaled += month * monthly * q ** (month - term);
+      }
+      return -scaled;
+    };
+    const peak = bisect(negativeScaledDerivative, 0, upperBound(negativeScaledDerivative));
+    const maximum = value(peak);
+    if (maximum < 0) return {irr: null, multipleIRRs: false};
+    if (maximum === 0) roots = [peak];
+    else {
+      let hi = peak * 2;
+      while (value(hi) > 0 && hi < 2 ** 52) hi *= 2;
+      roots = [bisect(value, 0, peak), bisect(value, peak, hi)];
+    }
+  } else if (final > 0 || (monthly > 0 && final === 0)) {
+    const hi = upperBound(value);
+    if (value(hi) < 0) return {irr: null, multipleIRRs: false};
+    roots = [bisect(value, 0, hi)];
+  } else {
+    return {irr: null, multipleIRRs: false};
+  }
+  // Prefer the monthly return closest to the workbook's 8% IRR starting guess.
+  const rates = roots.map(q => 1 / q - 1);
+  const rate = rates.reduce((best, current) =>
+    Math.abs(current - .08) < Math.abs(best - .08) ? current : best);
+  return {irr: Math.expm1(12 * Math.log1p(rate)), multipleIRRs: rates.length > 1};
+}
+
+function returns(initial, monthly, exit, cashCosts, fullGPUHours, rent, billableGPUHours, term) {
+  let cumulative = initial;
+  let payback = null;
+  for (let month = 1; month <= term && initial < 0; month++) {
+    cumulative += monthly + (month === term ? exit : 0);
+    if (cumulative >= 0) {
+      payback = month;
+      break;
+    }
+  }
+  return {
+    ...annualizedIRR(initial, monthly, monthly + exit, term),
+    payback, investedCapital: -initial,
+    breakevenUtilization: fullGPUHours > 0 && rent > 0 ? cashCosts / (fullGPUHours * rent) : null,
+    breakevenRent: billableGPUHours > 0 ? cashCosts / billableGPUHours : null,
+  };
+}
+
+export function studyFinancials({
+  rackId, campus, interconnectionMW, maximumUsageMW, debtShare, interestRate,
+  commercialUtilization, ratePerGPUHour, residualShare,
+  loadMode = 'manual', peakShavePct = 0, retrofitCase, pue,
+}, model) {
+  const a = model.assumptions;
+  const activePue = pue ?? a.pue;
+  if (!Number.isFinite(activePue) || activePue < 1 || activePue > 2) {
+    throw new Error('Choose a PUE between 1.00 and 2.00.');
+  }
+  const rack = model.racks[rackId];
+  const location = model.campuses[campus];
+  if (!rack || !location) throw new Error('Choose a supported campus and rack.');
+  const electricityRate = location.rate;
+  commercialUtilization ??= a.customerUtilization;
+  ratePerGPUHour ??= rack.rent;
+  residualShare ??= a.residualShare;
+  if (![interconnectionMW, maximumUsageMW, debtShare, interestRate].every(Number.isFinite) ||
+      interconnectionMW <= 0 || maximumUsageMW < 0 || debtShare < 0 || debtShare > 1 ||
+      interestRate < 0 || interestRate > 1) {
+    throw new Error('Enter a positive interconnection size, nonnegative usage, and percentages from 0 to 100.');
+  }
+  if (![commercialUtilization, ratePerGPUHour, residualShare].every(Number.isFinite) ||
+      commercialUtilization < 0 || commercialUtilization > 1 || ratePerGPUHour < 0 ||
+      residualShare < 0 || residualShare > 1) {
+    throw new Error('Enter a nonnegative GPU-hour rate and commercial utilization and residual value from 0 to 100%.');
+  }
+  const profile = model.battery[campus + '|0'];
+  const target = loadMode === 'profile' ? model.battery[campus + '|' + peakShavePct] : null;
+  if (loadMode === 'profile' && !target) throw new Error('Select a valid peak-shave target.');
+  const sized = target?.feasible && peakShavePct > 0;
+  const effectiveUsageMW = target ? (sized ? target.gridMW : profile.peakMW) : maximumUsageMW;
+  const batteryPowerMW = sized ? target.powerMW : 0;
+  const batteryUsableMWh = sized ? target.usableMWh : 0;
+  const annualBatteryLossesMWh = sized ? target.lossesMWh : 0;
+  const batteryCapex = sized
+    ? 1000 * (batteryPowerMW * a.batteryPowerCost + batteryUsableMWh * a.batteryEnergyCost)
+    : 0;
+  const monthlyBatteryOM = sized ? batteryCapex * a.batteryOM / 12 : 0;
+  const headroomKW = Math.max(0, interconnectionMW - effectiveUsageMW) * 1000;
+  const itKW = headroomKW / activePue;
+  const rackKW = itKW * (1 - a.offRackShare) * a.engineeringUtilization;
+  const racks = Math.floor(rackKW / rack.powerKW);
+  const gpus = racks * rack.gpus;
+  const serverCapex = racks * rack.price;
+  const designITMW = racks > 0 ? (racks * rack.powerKW + itKW * a.offRackShare) / 1000 : 0;
+  const retrofitShare = model.retrofitCases[retrofitCase ?? model.defaults.retrofitCase];
+  if (!Number.isFinite(retrofitShare)) throw new Error('Choose a supported retrofit case.');
+  const retrofitCapex = location.cost * designITMW * retrofitShare;
+  const capex = serverCapex + retrofitCapex + batteryCapex;
+  const debt = capex * debtShare, interest = debt * interestRate / 12;
+  const fullGPUHours = gpus * a.availability * a.hoursPerMonth;
+  const billableGPUHours = fullGPUHours * commercialUtilization;
+  const monthlyRevenue = billableGPUHours * ratePerGPUHour;
+  const monthlyElectricity = (headroomKW * a.hoursPerMonth + annualBatteryLossesMWh * 1000 / 12) * electricityRate;
+  const monthlyStaffing = itKW / 1000 * a.staffPerITMW * a.salary / 12;
+  const cashCosts = monthlyElectricity + monthlyStaffing + monthlyBatteryOM;
+  const monthly = monthlyRevenue - cashCosts;
+  const residual = serverCapex * residualShare;
+  return {
+    rack, electricityRate, pue: activePue, headroomKW, itKW, rackKW, racks, gpus, capex, debt, interest,
+    effectiveUsageMW, batteryPowerMW, batteryUsableMWh, annualBatteryLossesMWh,
+    batteryStatus: !target ? 'Manual peak override'
+      : !target.feasible ? 'Target infeasible. Using no battery.'
+        : sized ? 'Profile / sized battery' : 'Profile / no battery',
+    serverCapex, retrofitCapex, batteryCapex, monthlyBatteryOM,
+    billableGPUHours, monthlyRevenue, monthlyElectricity, monthlyStaffing, residual,
+    monthlyDepreciation: serverCapex / a.depreciationMonths +
+      (sized ? batteryCapex / a.batteryDepreciationMonths : 0),
+    project: returns(-capex, monthly, residual, cashCosts, fullGPUHours, ratePerGPUHour, billableGPUHours, a.term),
+    equity: returns(debt - capex, monthly - interest, residual - debt, cashCosts + interest, fullGPUHours, ratePerGPUHour, billableGPUHours, a.term),
+  };
+}
+
+// Each row is a cash flow to the project before financing and to equity after financing.
+export function cashFlowSteps(result, period) {
+  if (period === 'investment') {
+    return [
+      ['Server capex', -result.serverCapex, -result.serverCapex],
+      ['Retrofit capex', -result.retrofitCapex, -result.retrofitCapex],
+      ['Battery capex', -result.batteryCapex, -result.batteryCapex],
+      ['Debt funding', null, result.debt],
+    ];
+  }
+  const steps = [
+    ['GPU rental revenue', result.monthlyRevenue, result.monthlyRevenue],
+    ['Electricity', -result.monthlyElectricity, -result.monthlyElectricity],
+    ['Staffing', -result.monthlyStaffing, -result.monthlyStaffing],
+    ['Fixed battery O&M', -result.monthlyBatteryOM, -result.monthlyBatteryOM],
+    ['Interest expense', null, -result.interest],
+  ];
+  if (period === 'exit') {
+    steps.push(
+      ['Server residual proceeds', result.residual, result.residual],
+      ['Debt principal repaid', null, -result.debt],
+    );
+  }
+  return steps;
+}

@@ -2,6 +2,7 @@
 from pathlib import Path
 from html import escape
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -43,6 +44,10 @@ with tempfile.TemporaryDirectory() as temp:
     preview=json.loads(portfolio)
     catalog={site['code']:site for site in preview['sites']}
     preview['sites']=[catalog[code] for code in featured]
+    # The workbook's financial inputs are supplied privately at build time.
+    model_path=os.environ.get('NOOK_STUDY_MODEL_PATH')
+    if model_path:
+        preview['workbookModel']=json.loads(Path(model_path).read_text())
     preview_data=json.dumps(preview,separators=(',',':'))
     compact=json.loads(portfolio)
     (target/'sites.json').write_text(json.dumps(compact['sites']))
