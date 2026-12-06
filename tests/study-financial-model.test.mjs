@@ -1,0 +1,62 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cashFlowSteps, studyFinancials} from '../public/nook-studies/financial-model.js';
+
+const model = {
+  assumptions: {
+    pue: 1.2, engineeringUtilization: .8, offRackShare: .1, customerUtilization: .8,
+    availability: .95, hoursPerMonth: 720, staffPerITMW: .25, salary: 100000,
+    term: 36, depreciationMonths: 36, residualShare: .2,
+    batteryPowerCost: 300, batteryEnergyCost: 200, batteryDepreciationMonths: 100, batteryOM: .02,
+  },
+  racks: {
+    h100: {gpus: 16, powerKW: 30, price: 1000000, rent: 4},
+    b200: {gpus: 24, powerKW: 40, price: 2000000, rent: 6},
+  },
+  campuses: {test: {cost: 8000000, rate: .1}},
+  retrofitCases: {test: .5},
+  defaults: {retrofitCase: 'test'},
+  battery: {
+    'test|0': {peakMW: 5, gridMW: 5, feasible: true},
+    'test|20': {peakMW: 5, gridMW: 4, powerMW: 1, usableMWh: 2, lossesMWh: 4, feasible: true},
+    'test|100': {peakMW: 5, gridMW: 0, feasible: false},
+  },
+};
+const base = {
+  rackId: 'b200', campus: 'test', interconnectionMW: 10, maximumUsageMW: 5,
+  debtShare: .5, interestRate: .08, loadMode: 'profile', peakShavePct: 20,
+};
+const calculate = inputs => studyFinancials({...base, ...inputs}, model);
+
+test('battery sizing, retrofit capex and server-only residual reconcile', () => {
+  const result = calculate();
+  assert.equal(result.effectiveUsageMW, 4);
+  assert.equal(result.batteryCapex, 700000);
+  assert.equal(result.capex, result.serverCapex + result.retrofitCapex + result.batteryCapex);
+  assert.equal(result.residual, .2 * result.serverCapex);
+  assert.ok(result.retrofitCapex > 0);
+  const infeasible = calculate({peakShavePct: 100});
+  assert.equal(infeasible.effectiveUsageMW, 5);
+  assert.equal(infeasible.batteryCapex, 0);
+});
+
+test('financing and commercial inputs affect their respective returns', () => {
+  const baseline = calculate();
+  const higherRate = calculate({interestRate: .1});
+  assert.deepEqual(higherRate.project, baseline.project);
+  assert.ok(higherRate.equity.breakevenRent > baseline.equity.breakevenRent);
+  assert.ok(calculate({commercialUtilization: .4}).monthlyRevenue < baseline.monthlyRevenue);
+  assert.ok(calculate({ratePerGPUHour: 8}).monthlyRevenue > baseline.monthlyRevenue);
+  assert.notEqual(calculate({rackId: 'h100'}).racks, baseline.racks);
+  assert.equal(calculate({debtShare: 1}).equity.irr, null);
+});
+
+test('waterfall totals reconcile at investment, during operations and at exit', () => {
+  const result = calculate();
+  const total = (period, column) => cashFlowSteps(result, period)
+    .reduce((sum, row) => sum + (row[column] ?? 0), 0);
+  assert.equal(total('investment', 1), -result.capex);
+  assert.equal(total('investment', 2), result.debt - result.capex);
+  assert.equal(total('operation', 2), total('operation', 1) - result.interest);
+  assert.ok(Math.abs(total('exit', 2) - (total('operation', 2) + result.residual - result.debt)) < 1e-6);
+});

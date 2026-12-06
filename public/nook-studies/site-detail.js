@@ -1,247 +1,269 @@
-import {openEnergyHistory} from './energy-history.js';
-import {gpuEconomics} from './gpu-economics.js';
-const {sites,profiles,parameters,traces}=JSON.parse(document.querySelector('#data').textContent);
-const $=id=>document.getElementById(id);
-const elem=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
-const dollars=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
-const million=n=>(n<0?'−':'')+'$'+(Math.abs(n)/1e6).toFixed(2)+'M';
-const mw=n=>(n/1000).toFixed(2)+' MW';
-const names=['No Battery','Low Battery','High Battery'];
-sites.forEach((s,i)=>$('campus').add(new Option(s.name,i)));
-const initialCampus=new URLSearchParams(location.search).get('campus');
-const initialIndex=sites.findIndex(site=>site.code===initialCampus);
-if(initialIndex>=0) $('campus').selectedIndex=initialIndex;
-if(window.frameElement) {
-  document.querySelector('main > header').hidden=true;
-  document.querySelector('main > header').style.display='none';
-  new ResizeObserver(()=>{window.frameElement.style.height=document.querySelector('main').offsetHeight+36+'px'}).observe(document.querySelector('main'));
-}
-function addSection(id,title,parent){
-  const section=elem('details',''),summary=elem('summary',title);
-  const metric=elem('output',''),body=elem('div','');
-  metric.id=id+'Value';
-  body.id=id;
-  body.className='body';
-  summary.append(metric);
-  section.append(summary,body);
-  parent.append(section);
-  return body;
-}
-const sections=$('sections');
-addSection('power','Site power',sections);
-addSection('fleet','Compute capacity',sections);
-addSection('revenue','Revenue',sections);
-const costs=addSection('costGroup','Cost',sections);
-addSection('cost','Operating costs',costs);
-addSection('capital','CapEx and depreciation',costs);
-addSection('roi','ROI',sections);
-const rentalRate=8,energyRate=.12,demandRate=10,rackPrice=3200000;
-const annualLabor=250000;
-for(const id of ['power','fleet','revenue','cost','capital','roi']){const slot=elem('div','');slot.id=id+'Rows';$(id).append(slot)}
-function panel(id,metric,items){
-  $(id+'Value').textContent=metric;
-  const slot=$(id+'Rows');
-  slot.replaceChildren();
-  for(const [label,value,parts] of items){
-    const row=elem(parts?'summary':'div','');
-    row.className='line';
-    row.append(elem('span',label),elem('b',value));
-    if(!parts){slot.append(row);continue}
-    const details=elem('details','');
-    details.className='cost-detail';
-    details.append(row);
-    for(const [name,amount] of parts){
-      const line=elem('div','');
-      line.className='line cost-component';
-      line.append(elem('span',name),elem('span',amount));
-      details.append(line);
-    }
-    slot.append(details);
+import {cashFlowSteps, studyFinancials} from './financial-model.js';
+import {comparisonWaterfall} from './comparison-waterfall.js';
+import {mountEnergyHistory} from './energy-history.js';
+
+const {sites, workbookModel, traces} = JSON.parse(document.querySelector('#data').textContent);
+const $ = id => document.getElementById(id);
+
+function mountStudy() {
+  const {assumptions, racks: rackUnits, defaults: modelDefaults} = workbookModel;
+  const form = $('study-inputs');
+  const campus = $('campus');
+  const rememberedInputs = new Map();
+  const dollars = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 0});
+  const price = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 2});
+  const numbers = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2});
+  const ratio = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const percent = new Intl.NumberFormat('en-US', {style: 'percent', maximumFractionDigits: 1});
+  const sliders = [
+    ['connection', ' MW'], ['peak-shave', '%'], ['pue', 'ratio'], ['debt', '%'], ['interest', '%'],
+    ['utilization', '%'], ['gpu-rate', '$'], ['residual', '%'],
+  ];
+  const chip = form.elements.namedItem('chip');
+  const cashFlowStages = [...document.querySelectorAll('[data-cash-flow]')];
+  async function loadEnergyProfile(code) {
+    const trace = traces?.[code];
+    if (!trace) throw new Error('Could not load the campus energy profile.');
+    return {
+      ...Object.fromEntries(Object.entries(trace.history).map(([year, data]) => [year, data.load])),
+      [trace.start.slice(0, 4)]: trace.load,
+    };
   }
-}
-import {siteScenarios} from './site-scenarios.mjs';
-function dirty(){$('status').textContent='Pending changes'}
-function svgNode(parent,tag,attrs,text){
-  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
-  for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);
-  if(text!==undefined)node.textContent=text;
-  parent.append(node);return node;
-}
-function comparison(steps, titles, lo, hi) {
-  const table=elem('table','');
-  table.setAttribute('aria-label','Annual project economics by battery scenario');
-  const head=table.createTHead().insertRow();
-  const campus=elem('th',sites[$('campus').value].name);
-  campus.scope='col'; head.append(campus);
-  for(const title of titles){
-    const th=elem('th',title); th.scope='col'; head.append(th);
-  }
-  const body=table.createTBody();
-  const totals=steps.map(()=>0);
-  const x=value=>2+(value-lo)*96/(hi-lo||1);
-  ['Revenue','Electricity cost','Annual labor','Other costs','GPU depreciation','Net profit'].forEach((label,rowIndex)=>{
-    const row=body.insertRow(), heading=elem('th',label);
-    heading.scope='row';row.append(heading);
-    steps.forEach((amounts,column)=>{
-      const amount=amounts[rowIndex],isNet=rowIndex===amounts.length-1;
-      const start=isNet?0:totals[column],end=start+amount;
-      const cell=row.insertCell(), wrap=elem('div','');
-      const plot=svgNode(wrap,'svg',{viewBox:'0 0 100 36',preserveAspectRatio:'none','aria-hidden':'true'});
-      svgNode(plot,'line',{x1:x(0),x2:x(0),y1:0,y2:36,stroke:'#bdc8bc'});
-      const connector=(value,y1,y2)=>svgNode(plot,'line',{x1:x(value),x2:x(value),y1,y2,stroke:'#8f9e90','stroke-dasharray':'2 2'});
-      if(rowIndex)connector(totals[column],0,11);
-      if(!isNet)connector(end,25,36);
-      svgNode(plot,'rect',{x:Math.min(x(start),x(end)),y:11,width:Math.abs(x(start)-x(end)),height:14,rx:1.4,
-        fill:isNet?(end<0?'#8b4037':'#214d38'):rowIndex===0?'#47795b':'#bc8972'});
-      const value=elem('span',million(amount));value.title=dollars(amount);
-      wrap.append(value);cell.append(wrap);totals[column]=end;
-    });
-  });
-  return table;
-}
-let lastKey='', physical;
-function calculate(){
-  const site=sites[$('campus').value],trace=traces[site.profile];
-  const capacity=parameters.capacity,service=capacity/1000,peak=Math.max(...trace.load)/1000;
-  const lowPct=10,highPct=50;
-  const key=[site.profile,capacity,lowPct,highPct].join('/');
-  if(key!==lastKey){
-    const start=Date.parse(trace.start);
-    const dates=trace.load.map((_,i)=>new Date(start+i*trace.dt*3600000).toISOString());
-    physical=siteScenarios({dt:trace.dt,load:trace.load,dates,synthetic:true},{...parameters,capacity,lowPct,highPct,batteryBasis:'site_connection'});
-    lastKey=key;
-  }
-  const all=[0,1,3].map(i=>physical[i]);
-  const rackKW=120;
-  const results=all.map(s=>gpuEconomics(s,{pue:parameters.pue,systemKW:rackKW,gpusPerSystem:72,externalITShare:.1,utilization:1,availability:1,gpuHourRate:rentalRate,installedSystemPrice:rackPrice,lifeYears:4,residualShare:0,electricityRate:energyRate,demandRate:demandRate,annualOperatingCosts:{operations:s.otherOpex-parameters.lease,labor:annualLabor}}));
-  const steps=results.map((r,i)=>[r.revenue,-r.electricity,-annualLabor,-(all[i].otherOpex-parameters.lease),-r.depreciation,r.afterHardwareDepreciation]);
-  const vals=results.flatMap(r=>[0,r.revenue,r.afterHardwareDepreciation]);
-  $('charts').replaceChildren(comparison(steps,[names[0],names[1]+' · '+lowPct+'%',names[2]+' · '+highPct+'%'],Math.min(...vals),Math.max(...vals)));
-  const i=selected,s=all[i],r=results[i];
-  panel('power',mw(s.facility)+' facility',[['Interconnection size',service+' MW'],['Peak site usage',peak+' MW']]);
-  const history=elem('button','Click here to see your current energy consumption');
-  history.className='history-link';history.onclick=()=>openEnergyHistory($('historyDialog'),site,trace);
-  const minimum=elem('strong','Minimum Viable Site Potential · '+mw(all[0].facility));
-  minimum.append(elem('span',' ('+parameters.margin+'% Buffer)'));
-  minimum.className='site-minimum';$('powerRows').prepend(history);$('powerRows').append(minimum);
-  const gpuKW=s.it*.9;
-  panel('fleet',r.systems+' racks',[]);
-  const slot=$('fleetRows');
-  function powerBar(label,kW,emphasize=false){
-    const row=elem('div','');row.className='capacity-step';
-    const track=elem('div',''),bar=elem('i','');bar.style.width=(s.facility?kW/s.facility*100:0)+'%';
-    track.append(bar);row.append(elem(emphasize?'strong':'span',label),track,elem('b',mw(kW)));slot.append(row);
-  }
-  function factor(label,value){
-    const row=elem('div','');row.className='line';row.append(elem('span',label),elem('b',value));slot.append(row);
-  }
-  powerBar('Energy headroom',s.facility);
-  factor('PUE (total energy used / energy available for compute)',parameters.pue.toFixed(2));
-  powerBar('Compute power available',s.it);
-  factor('External networking and storage','10%');
-  powerBar('GPU capacity available',gpuKW,true);
-  const title=elem('h3','Compute Clusters');
-  title.className='cluster-heading';
-  const label=elem('label','Cluster type'),picker=elem('select','');
-  label.className='line';
-  for(const model of ['GB200 NVL72','GB200 NVL36','GB300 NVL72','HGX B200','HGX H200','HGX H100','AMD MI300X','AMD MI325X'])picker.add(new Option(model,model));
-  picker.onchange=()=>{
-    if(picker.value==='GB200 NVL72')return;
-    $('rackAlternative').hidden=picker.value!=='GB200 NVL36';
-    picker.value='GB200 NVL72';
-    $('rackNotice').showModal();
+  const updateEnergyHistory = traces
+    ? mountEnergyHistory($('campus-energy'), loadEnergyProfile, assumptions.batteryEfficiency)
+    : null;
+
+  for (const site of sites) campus.add(new Option(site.name, site.code));
+  const initialCampus = new URLSearchParams(location.search).get('campus');
+  if (sites.some(site => site.code === initialCampus)) campus.value = initialCampus;
+
+  const defaultChip = modelDefaults.rackId;
+  const defaults = {
+    chip: defaultChip,
+    ...Object.fromEntries(sliders.map(([id]) => [id, $(id).defaultValue])),
+    connection: modelDefaults.interconnectionMW,
+    debt: modelDefaults.debtShare * 100,
+    interest: modelDefaults.interestRate * 100,
+    utilization: assumptions.customerUtilization * 100,
+    residual: assumptions.residualShare * 100,
+    'gpu-rate': rackUnits[defaultChip].rent,
+    pue: workbookModel.pueCases.Base,
+    retrofit: modelDefaults.retrofitCase,
   };
-  label.append(picker);slot.append(title,label);
-  factor('Modeled power per rack',rackKW+' kW');
-  factor('Number of racks',r.systems.toLocaleString());
-  factor('Total GPUs',r.gpus.toLocaleString());
-  const specs=elem('details',''),specTitle=elem('summary','NVL72 rack specifications');
-  const specBody=elem('p','72 Blackwell GPUs · 36 Grace CPUs · 13.4 TB HBM3e GPU memory. The single-rack design uses 18 compute trays and 9 NVLink switch trays.');
-  const source=elem('a','NVIDIA specifications ↗');
-  source.href='https://www.nvidia.com/en-us/data-center/gb200-nvl72/';
-  source.target='_blank';source.rel='noopener noreferrer';
-  specs.append(specTitle,specBody,source);slot.append(specs);
-  panel('revenue',million(r.revenue)+' / year',[['Rental rate per GPU-hour',rentalRate.toLocaleString('en-US',{style:'currency',currency:'USD'})],['Annual billed GPU-hours',Math.round(r.billedGPUHours).toLocaleString()]]);
-  panel('cost',million(r.cashCost)+' / year',[
-    ['Total electricity cost',dollars(r.electricity),[
-      ['Energy at $0.12/kWh',dollars(s.energyKWh*energyRate)],
-      ['Demand at $10/kW-month',dollars(s.demandKWMonths*demandRate)]
-    ]],
-    ['Annual labor',dollars(annualLabor)],
-    ['Other operating costs',dollars(s.otherOpex-parameters.lease),[
-      ['Facility operations',dollars(s.it*parameters.opex)],
-      ['Battery maintenance',dollars(s.batteryCapex*parameters.battOM/100)]
-    ]],
-    ['Total OpEx',dollars(r.cashCost)],
-    ['Operating profit before depreciation',dollars(r.contribution)]
-  ]);
-  $('costGroupValue').textContent=million(r.cashCost+r.depreciation)+' / year incl. GPU depreciation';
-  const pct=x=>x===null?'—':(100*x).toFixed(1)+'%';
-  panel('capital',million(r.investment)+' upfront',[
-    ['Facility and battery investment',dollars(s.capex),[
-      ['Data center infrastructure',dollars(s.it*parameters.dcCapex)],
-      ['Site preparation',dollars(parameters.enabling)],
-      ['Battery system',dollars(s.batteryCapex)]
-    ]],
-    ['GPU rack investment',dollars(r.hardwareCost),[
-      ['Estimated purchase price per GB200 NVL72 rack',dollars(rackPrice)],
-      ['Number of racks',r.systems.toLocaleString()]
-    ]],
-    ['Total CapEx',dollars(r.investment)],
-    ['Annual GPU depreciation',dollars(r.depreciation),[['Depreciation method','4 years, straight line']]],
-  ]);
-  panel('roi',pct(r.returnAfterHardwareDepreciation)+' annual return',[
-    ['Total upfront investment',dollars(r.investment)],
-    ['Annual profit after GPU depreciation',dollars(r.afterHardwareDepreciation)],
-    ['Annual ROI before depreciation',pct(r.cashReturn)],
-    ['Annual ROI after GPU depreciation',pct(r.returnAfterHardwareDepreciation)]
-  ]);
-  $('status').textContent='';
-}
-if(location.hostname==='internal.nookinfra.com'){
-  $('workspace').href='/portal#customers';
-  $('workspace').textContent='Customer Review';
-  $('change').hidden=true;
-  $('change').style.display='none';
-}
-$('setup').oninput=dirty;
-$('setup').onsubmit=e=>{
-  e.preventDefault();
-  try{calculate()}catch(error){$('status').textContent=error.message}
-};
-function loadSite(){
-  $('service').textContent=mw(parameters.capacity);
-  $('peak').textContent=mw(Math.max(...traces[sites[$('campus').value].profile].load));
-  $('requestStatus').textContent='';
-  calculate();
-}
-let selected=0;
-const choices=Array.from(document.querySelectorAll('.choice'));
-choices.forEach((button,i)=>button.onclick=()=>{
-  selected=i;choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));dirty();
-});
-let requestId;
-$('change').onclick=()=>{$('changeDialog').showModal()};
-$('cancel').onclick=()=>$('changeDialog').close();
-$('note').oninput=()=>{requestId=null;$('requestStatus').textContent=''};
-$('request').onsubmit=async event=>{
-  event.preventDefault();
-  const note=$('note').value.trim();
-  if(!note){$('requestStatus').textContent='Enter a change.';return}
-  const site=sites[$('campus').value];
-  requestId??=crypto.randomUUID();
-  $('send').disabled=true;$('note').readOnly=true;$('requestStatus').textContent='Sending…';
-  try{
-    const result=await fetch('/site-files/change-request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:requestId,site:site.code,note})});
-    if(!result.ok)throw Error();
-    $('note').value='';requestId=null;$('requestStatus').textContent='Request received.';
-  }catch{$('requestStatus').textContent='Could not save. Please try again.'}
-  finally{$('send').disabled=false;$('note').readOnly=false}
-};
-$('campus').onchange=()=>{
-  if(window.frameElement){
-    const url=new URL(parent.location.href);
-    url.searchParams.set('campus',sites[$('campus').value].code);
-    parent.history.replaceState(null,'',url);
+  const pueButtons = [];
+  $('retrofit-row').hidden = false;
+  $('pue-row').hidden = false;
+  for (const [name, share] of Object.entries(workbookModel.retrofitCases)) {
+    const label = document.createElement('label');
+    label.className = 'chip-choice';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'retrofit';
+    input.value = name;
+    const title = document.createElement('span');
+    const amount = document.createElement('small');
+    amount.textContent = percent.format(share) + ' of benchmark';
+    title.append(name, amount);
+    label.append(input, title);
+    $('retrofit-options').append(label);
   }
-$('note').value='';requestId=null;loadSite()};loadSite();
+  const pue = $('pue');
+  for (const [name, value] of Object.entries(workbookModel.pueCases)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name + ' ' + ratio.format(value);
+    button.style.left = ((value - Number(pue.min)) / (Number(pue.max) - Number(pue.min))) * 100 + '%';
+    button.addEventListener('click', () => {
+      pue.value = value;
+      pue.dispatchEvent(new Event('input', {bubbles: true}));
+    });
+    pueButtons.push({button, value});
+    $('pue-markers').append(button);
+  }
+  const retrofit = form.elements.namedItem('retrofit');
+
+  function detailList(id, rows) {
+    const list = $(id);
+    list.replaceChildren();
+    for (const [label, value] of rows) {
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const description = document.createElement('dd');
+      description.textContent = value;
+      list.append(term, description);
+    }
+  }
+
+  function format(value, formatter) {
+    return Number.isFinite(value) ? formatter.format(value) : '—';
+  }
+
+  function renderReturns(basis, result) {
+    $(basis + '-irr').textContent = format(result?.irr, percent);
+    $(basis + '-payback').textContent = result?.payback
+      ? result.payback + (result.payback === 1 ? ' month' : ' months')
+      : result?.investedCapital > 0 ? 'Not within 5 years' : '—';
+    $(basis + '-utilization').textContent = format(result?.breakevenUtilization, percent);
+    $(basis + '-rent').textContent = format(result?.breakevenRent, price);
+  }
+
+  function currentSettings() {
+    return {
+      rackId: chip.value, campus: campus.value,
+      interconnectionMW: $('connection').valueAsNumber,
+      maximumUsageMW: workbookModel.battery[campus.value + '|0'].peakMW,
+      debtShare: $('debt').valueAsNumber / 100,
+      interestRate: $('interest').valueAsNumber / 100,
+      commercialUtilization: $('utilization').valueAsNumber / 100,
+      ratePerGPUHour: $('gpu-rate').valueAsNumber,
+      residualShare: $('residual').valueAsNumber / 100,
+      loadMode: 'profile',
+      peakShavePct: $('peak-shave').valueAsNumber,
+      retrofitCase: retrofit?.value || defaults.retrofit,
+      pue: $('pue').valueAsNumber,
+    };
+  }
+
+  function renderCashFlow(result) {
+    $('cash-flow-stages').hidden = !result;
+    $('cash-flow-note').textContent = result
+      ? 'Each stage uses its own scale.'
+      : 'Enter valid inputs to see cash flow.';
+    if (!result) return;
+    for (const stage of cashFlowStages) {
+      stage.querySelector('.charts').replaceChildren(comparisonWaterfall({
+        accessibleLabel: stage.querySelector('h4').textContent + ' cash flow in US dollars',
+        rows: cashFlowSteps(result, stage.dataset.cashFlow),
+        titles: ['Unlevered project', 'Levered equity'],
+      }));
+    }
+  }
+
+  function render() {
+    for (const [id, unit] of sliders) {
+      const input = $(id);
+      const value = unit === '$' ? price.format(input.valueAsNumber)
+        : unit === 'ratio' ? ratio.format(input.valueAsNumber)
+          : numbers.format(input.valueAsNumber) + unit;
+      $(id + '-value').textContent = value;
+      input.setAttribute('aria-valuetext', value);
+    }
+    for (const {button, value} of pueButtons) {
+      button.setAttribute('aria-pressed', String(value === $('pue').valueAsNumber));
+    }
+    const issues = [];
+    let result;
+    if (!form.checkValidity()) {
+      issues.push('Enter a positive interconnection size, nonnegative usage, and percentages from 0 to 100.');
+    } else {
+      result = studyFinancials(currentSettings(), workbookModel);
+      if (result.headroomKW === 0) issues.push('Maximum usage leaves no interconnection capacity available for racks.');
+      else if (result.racks === 0) issues.push('Available capacity is too small for one rack of the selected type.');
+      else if (result.equity.investedCapital === 0) issues.push('At 100% debt, equity IRR and payback are undefined because there is no initial equity investment.');
+    }
+    $('status').textContent = issues.join(' ');
+    $('battery-status').textContent = result
+      ? result.batteryStatus + ' · ' + numbers.format(result.effectiveUsageMW) + ' MW effective grid load' +
+        (result.batteryPowerMW > 0
+          ? ' · ' + numbers.format(result.batteryPowerMW) + ' MW / ' +
+            numbers.format(result.batteryUsableMWh) + ' MWh usable battery'
+          : '')
+      : '';
+    $('capex').textContent = format(result?.capex, dollars);
+    $('deployment').textContent = result
+      ? `${numbers.format(result.racks)} ${result.racks === 1 ? 'rack' : 'racks'} · ${numbers.format(result.gpus)} GPUs · ${numbers.format(result.headroomKW / 1000)} MW facility headroom`
+      : '';
+    renderReturns('project', result?.project);
+    renderReturns('equity', result?.equity);
+    renderCashFlow(result);
+    updateEnergyHistory?.(campus.value, result);
+
+    const notes = [];
+    if (result?.equity.multipleIRRs) notes.push('The final debt repayment produces two possible equity IRRs. Shown is the one nearest the workbook’s monthly starting guess.');
+    else if (result?.equity.investedCapital > 0 && result.equity.irr === null) notes.push('The modeled equity cash flows have no calculable IRR.');
+    if (result?.project.breakevenUtilization > 1 || result?.equity.breakevenUtilization > 1) notes.push('Cash breakeven above 100% utilization exceeds billable capacity.');
+    $('returns-note').textContent = notes.join(' ');
+
+    const a = assumptions;
+    detailList('assumptions', [
+      ['Availability', percent.format(a.availability)],
+      ['Engineering utilization', percent.format(a.engineeringUtilization)],
+      ['Power usage effectiveness (PUE)', format(result?.pue, ratio)],
+      ['Off-rack networking and management', percent.format(a.offRackShare)],
+      ['Electricity price', result ? numbers.format(result.electricityRate * 100) + ' ¢/kWh' : '—'],
+      ['Rental benchmark per GPU-hour', format(result?.rack.rent, price)],
+      ['Rack capex reference', format(result?.rack.price, dollars)],
+      ['Site retrofit share', format(workbookModel.retrofitCases[retrofit?.value], percent)],
+      ['Battery round-trip efficiency', format(a.batteryEfficiency, percent)],
+      ['Project term', a.term / 12 + ' years'],
+      ['Debt structure', 'Interest-only, repaid at exit'],
+    ]);
+    detailList('operating-detail', [
+      ['Server capex', format(result?.serverCapex, dollars)],
+      ['Site retrofit capex', format(result?.retrofitCapex, dollars)],
+      ['Battery capex', format(result?.batteryCapex, dollars)],
+      ['IT load before off-rack networking', result ? numbers.format(result.itKW / 1000) + ' MW' : '—'],
+      ['Compute power used for rack sizing', result ? numbers.format(result.rackKW / 1000) + ' MW' : '—'],
+      ['Modeled power per rack', result ? numbers.format(result.rack.powerKW) + ' kW' : '—'],
+      ['Billable GPU-hours per month', format(result?.billableGPUHours, numbers)],
+      ['Monthly rental revenue', format(result?.monthlyRevenue, dollars)],
+      ['Monthly electricity expense', format(result?.monthlyElectricity, dollars)],
+      ['Monthly staffing expense', format(result?.monthlyStaffing, dollars)],
+      ['Monthly fixed battery O&M', format(result?.monthlyBatteryOM, dollars)],
+      ['Battery losses per year', result ? numbers.format(result.annualBatteryLossesMWh) + ' MWh' : '—'],
+      ['Monthly interest expense', format(result?.interest, dollars)],
+      ['Monthly depreciation', format(result?.monthlyDepreciation, dollars)],
+      ['Server residual proceeds at exit', format(result?.residual, dollars)],
+    ]);
+  }
+
+  function loadCampus() {
+    const values = rememberedInputs.get(campus.value) ?? defaults;
+    chip.value = values.chip;
+    if (retrofit) retrofit.value = values.retrofit;
+    for (const [id] of sliders) $(id).value = values[id];
+    render();
+  }
+  form.addEventListener('submit', event => event.preventDefault());
+  form.addEventListener('reset', event => {
+    event.preventDefault();
+    rememberedInputs.delete(campus.value);
+    loadCampus();
+  });
+  form.addEventListener('input', event => {
+    if (event.target.name === 'chip') {
+      const previousChip = (rememberedInputs.get(campus.value) ?? defaults).chip;
+      const rate = $('gpu-rate');
+      if (rate.valueAsNumber === rackUnits[previousChip].rent) rate.value = rackUnits[chip.value].rent;
+    }
+    rememberedInputs.set(campus.value, {
+      chip: chip.value, retrofit: retrofit?.value ?? defaults.retrofit,
+      ...Object.fromEntries(sliders.map(([id]) => [id, $(id).value])),
+    });
+    render();
+  });
+  campus.addEventListener('change', () => {
+    const page = window.frameElement ? parent : window;
+    const url = new URL(page.location.href);
+    url.searchParams.set('campus', campus.value);
+    page.history.replaceState(page.history.state, '', url);
+    loadCampus();
+  });
+
+  loadCampus();
+  $('model-unavailable').hidden = true;
+  $('study-controls').hidden = false;
+  $('financial-summary').hidden = false;
+}
+
+if (location.hostname === 'internal.nookinfra.com') {
+  $('workspace').href = '/portal#customers';
+  $('workspace').textContent = 'Customer Review';
+}
+if (window.frameElement) {
+  document.querySelector('main > header').hidden = true;
+  document.querySelector('main > header').style.display = 'none';
+  const main = document.querySelector('main');
+  new ResizeObserver(() => { window.frameElement.style.height = main.offsetHeight + 36 + 'px'; }).observe(main);
+}
+if (workbookModel) mountStudy();
