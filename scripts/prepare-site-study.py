@@ -44,10 +44,10 @@ with tempfile.TemporaryDirectory() as temp:
     preview=json.loads(portfolio)
     catalog={site['code']:site for site in preview['sites']}
     preview['sites']=[catalog[code] for code in featured]
-    # The workbook's financial inputs are supplied privately at build time.
+    # Build from the workbook's calculator inputs or a supplied model snapshot.
     model_path=os.environ.get('NOOK_STUDY_MODEL_PATH')
-    if model_path:
-        preview['workbookModel']=json.loads(Path(model_path).read_text())
+    model_file=Path(model_path) if model_path else root/'src/portal/study-model.json'
+    preview['workbookModel']=json.loads(model_file.read_text())
     preview_data=json.dumps(preview,separators=(',',':'))
     compact=json.loads(portfolio)
     (target/'sites.json').write_text(json.dumps(compact['sites']))
