@@ -14,8 +14,11 @@ assets.labCSS=await readFile(new URL('../src/capacity/style.css',import.meta.url
 assets.labJS=model+'\n'+await readFile(new URL('../src/capacity/app.js',import.meta.url),'utf8')+'\n'+await readFile(new URL('../src/capacity/workspace.js',import.meta.url),'utf8');
 await mkdir(new URL('../dist/server/',import.meta.url),{recursive:true});await mkdir(new URL('../dist/.openai/',import.meta.url),{recursive:true});
 const worker=(await readFile(new URL('../src/worker.js',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'');
-await writeFile(new URL('../dist/server/index.js',import.meta.url),'const ASSETS='+JSON.stringify(assets)+';\n'+model+'\n'+capacityAPI+'\n'+worker);
+const studyModel=JSON.parse(await readFile(new URL('../src/portal/study-model.json',import.meta.url),'utf8'));
+await cp(new URL('../src/portal/study-workbook.mjs',import.meta.url),new URL('../dist/server/study-workbook.mjs',import.meta.url));
+const workbookImport="import { createStudyWorkbook, matchesStudyWorkbook, studyWorkbookRevision, validStudyWorkbookSettings } from './study-workbook.mjs';\n";
+await writeFile(new URL('../dist/server/index.js',import.meta.url),workbookImport+'const STUDY_MODEL='+JSON.stringify(studyModel)+';\nconst ASSETS='+JSON.stringify(assets)+';\n'+model+'\n'+capacityAPI+'\n'+worker);
 await cp(new URL('../.openai/hosting.json',import.meta.url),new URL('../dist/.openai/hosting.json',import.meta.url));
 await cp(new URL('../drizzle',import.meta.url),new URL('../dist/.openai/drizzle',import.meta.url),{recursive:true});
-await import(new URL('../dist/server/index.js?build='+Date.now(),import.meta.url));console.log('Built and verified dependency-free Worker.');
+await import(new URL('../dist/server/index.js?build='+Date.now(),import.meta.url));console.log('Built and verified Worker.');
 

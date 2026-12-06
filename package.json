@@ -16,6 +16,8 @@
     "analyze:skyharbour": "node scripts/analyze-skyharbour.mjs",
     "analyze:skyharbour-two-sites": "node scripts/analyze-skyharbour-two-sites.mjs",
     "seed:skyharbour-two-sites": "node scripts/seed-skyharbour-two-sites.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.2"
   }
 }
-

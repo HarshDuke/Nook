@@ -1,5 +1,6 @@
 import {capacityAPI} from './capacity/api.mjs';
-// Templates are embedded by scripts/build.mjs. No build-time or runtime packages.
+import {createStudyWorkbook, matchesStudyWorkbook, studyWorkbookRevision, validStudyWorkbookSettings} from './portal/study-workbook.mjs';
+// Templates and calculator inputs are embedded by scripts/build.mjs.
 const securityHeaders = {
  'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'strict-origin-when-cross-origin',
  'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
@@ -77,12 +78,85 @@ async function intakePage(env){
  }catch{return html(header('')+'<main id="main" class="privacy-content wrap"><h1>Temporarily unavailable</h1><p>Please try again in a moment.</p></main>'+footer(),'Site submissions | Nook',false,503);}
 }
 const internalOrigin = 'https://internal.nookinfra.com';
+const studyWorkbookDownload = '/site-files/study-model.xlsx';
+const studyWorkbookUpload = '/site-files/manage-study-workbook';
+const studyWorkbookType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+async function hasStudyWorkbook(db) {
+ try {
+   return Boolean(await db.prepare('SELECT 1 FROM study_workbooks WHERE revision = ?').bind(studyWorkbookRevision).first());
+ } catch {
+   return false;
+ }
+}
+
+function studyWorkbookPage(message='', status=200) {
+ return html('<main class="wrap" style="padding:48px 24px"><p><a href="/portal">Back to Accounts</a></p>' +
+   '<h1>Studies workbook</h1><p>Upload the Excel template used for Sky Harbour downloads.</p>' +
+   '<form method="post" enctype="multipart/form-data"><label>Excel workbook <input type="file" name="workbook" accept=".xlsx" required></label> ' +
+   '<button type="submit">Save private template</button></form>' +
+   (message ? '<p role="status">' + esc(message) + '</p>' : '') + '</main>', 'Studies workbook | Nook', false, status);
+}
+
+async function manageStudyWorkbook(request, db) {
+ if (request.method === 'GET') {
+   const saved = await hasStudyWorkbook(db);
+   return studyWorkbookPage(saved ? 'The current template is available to approved Sky Harbour users.' : '');
+ }
+ const maxBytes = 256 * 1024;
+ const length = Number(request.headers.get('Content-Length'));
+ if (!(length > 0 && length <= maxBytes + 4096)) {
+   return studyWorkbookPage('Choose an Excel workbook smaller than 256 KB.', 400);
+ }
+ try {
+   const workbook = (await request.formData()).get('workbook');
+   if (!(workbook instanceof File) || workbook.size > maxBytes) {
+     return studyWorkbookPage('Choose an Excel workbook smaller than 256 KB.', 400);
+   }
+   const bytes = await workbook.arrayBuffer();
+   if (!await matchesStudyWorkbook(bytes)) {
+     return studyWorkbookPage('This file does not match the current Studies model. Choose the approved workbook template.', 400);
+   }
+   await db.prepare('CREATE TABLE IF NOT EXISTS study_workbooks (revision TEXT PRIMARY KEY, bytes BLOB NOT NULL)').run();
+   await db.prepare('INSERT INTO study_workbooks (revision, bytes) VALUES (?, ?) ON CONFLICT(revision) DO NOTHING')
+     .bind(studyWorkbookRevision, bytes).run();
+   return Response.redirect(new URL(studyWorkbookUpload, request.url), 303);
+ } catch {
+   return studyWorkbookPage('The workbook could not be saved. Try again.', 503);
+ }
+}
+
+async function downloadStudyWorkbook(request, db) {
+ const settings = await boundedJson(request).catch(() => null);
+ if (!validStudyWorkbookSettings(settings, STUDY_MODEL)) {
+   return json({error:'Check the control panel settings and try again.'},400);
+ }
+ try {
+   const stored = await db.prepare('SELECT bytes FROM study_workbooks WHERE revision = ?')
+     .bind(studyWorkbookRevision).first('bytes');
+   if (!stored) return json({error:'The Excel model is temporarily unavailable.'},503);
+   const bytes = createStudyWorkbook(Uint8Array.from(stored), settings, STUDY_MODEL);
+   return new Response(bytes, {headers:{
+     ...securityHeaders, 'Cache-Control':'private, no-store', 'X-Robots-Tag':'noindex',
+     'Content-Type':studyWorkbookType,
+     'Content-Disposition':`attachment; filename="Nook-${settings.campus}-${settings.rackId.toUpperCase()}-Model.xlsx"`,
+   }});
+ } catch {
+   return json({error:'The Excel model could not be generated. Try again.'},503);
+ }
+}
+
 async function serveStudy(request, env, path) {
  const url = new URL(request.url);
  const internal = url.origin === internalOrigin;
  const change=path==='/site-files/change-request', review=path==='/site-files/change-requests';
- if(change && request.headers.get('Origin')!==url.origin)return json({error:'Unavailable'},403);
- if ((!internal && url.origin !== env.PORTAL_ORIGIN) || (internal && change) || request.method !== (change?'POST':'GET')) return json({error:'Unavailable'},403);
+ const download=path===studyWorkbookDownload, upload=path===studyWorkbookUpload;
+ const post=request.method==='POST';
+ if (post && request.headers.get('Origin')!==url.origin) return json({error:'Unavailable'},403);
+ if ((!internal && url.origin !== env.PORTAL_ORIGIN) || (internal && change) || (upload && !internal) ||
+     (upload ? !['GET','POST'].includes(request.method) : request.method !== (change||download?'POST':'GET'))) {
+   return json({error:'Unavailable'},403);
+ }
  if (!request.headers.get('Cookie')) return json({error:'Please sign in.'},401);
  async function portal(op) {
    const r = await fetch(new URL((internal ? '/api/internal/' : '/api/portal/')+op,env.CONVEX_SITE_URL), {
@@ -92,8 +166,12 @@ async function serveStudy(request, env, path) {
  }
  const me = await portal('me');
  if (!me?.linked || me.status !== 'approved' || (!me.admin && !['Sky Harbour','Sky Harbour sample'].includes(me.company))) return json({error:'Report unavailable'},403);
+ if (upload) return me.admin ? manageStudyWorkbook(request, env.DB) : json({error:'Unavailable'},403);
+ const canDownload=internal ? me.admin || me.company==='Sky Harbour' : me.company==='Sky Harbour';
+ if (download && !canDownload) return json({error:'Unavailable'},403);
  const reports = me.admin ? (await portal('dashboard'))?.reports?.filter(r=>r.company==='Sky Harbour' && r.shared) : await portal('sites');
  if (!Array.isArray(reports) || !['Sugar Land Regional Airport','Nashville International Airport'].every(site=>reports.some(r=>r.site===site))) return json({error:'Report unavailable'},403);
+ if (download) return downloadStudyWorkbook(request, env.DB);
  if(change || review){
    if(review && !me.admin)return json({error:'Unavailable'},403);
    try{
@@ -121,6 +199,10 @@ async function serveStudy(request, env, path) {
  headers.set('X-Robots-Tag','noindex');
  headers.set('Content-Type',archive?'application/zip':'text/html; charset=utf-8');
  if (archive) headers.set('Content-Disposition','attachment; filename="Nook-Sky-Harbour-study.zip"');
+ if (!archive && canDownload && await hasStudyWorkbook(env.DB)) {
+   const page = (await asset.text()).replace('id="study-download" hidden', 'id="study-download"');
+   return new Response(page,{headers});
+ }
  return new Response(asset.body,{headers});
 }
 export default {async fetch(request,env={}){
@@ -129,6 +211,7 @@ export default {async fetch(request,env={}){
  const internal = url.origin === internalOrigin;
  if (path === '/admin' && env.PORTAL_ORIGIN) return Response.redirect(internalOrigin+'/portal',302);
  if (path === '/admin-login') return Response.redirect(internalOrigin + '/login',302);
+ if (path===studyWorkbookDownload || path===studyWorkbookUpload) return serveStudy(request,env,path);
  if (internal && !['/', '/portal','/login','/intake','/portal.js','/styles.css','/portal-photo.jpg','/favicon.svg','/site-files/change-requests','/site-files/study.html','/site-files/preview.html','/site-files/models.zip'].includes(path) && !['/nook-studies/limestone/gpu-racks.svg','/nook-studies/limestone/site-layout.svg','/nook-studies/limestone/hangars.jpg','/nook-studies/orchard/orchard.jpg','/nook-studies/woodlands/last-light.jpg','/nook-studies/study-calculator.js','/nook-studies/site-detail.js','/nook-studies/financial-model.js','/nook-studies/comparison-waterfall.js','/nook-studies/comparison-waterfall.css','/nook-studies/energy-history.js','/nook-studies/gpu-economics.js','/nook-studies/model.mjs','/nook-studies/site-scenarios.mjs'].includes(path) && !/^\/nook-studies\/campuses\/(SGR|BNA|DVT|OPF)\.jpg$/.test(path) && !path.startsWith('/api/internal/')) return json({error:'Unknown route'},404);
  if (path==='/site-files/change-request' || path==='/site-files/change-requests' || path==='/site-files/study.html' || path==='/site-files/preview.html' || path==='/site-files/models.zip') return serveStudy(request,env,path);
  if (env.SITE_ASSETS && /^\/nook-studies(?:\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9]+)?)*\/?$/.test(url.pathname) && ['GET','HEAD'].includes(request.method)) return env.SITE_ASSETS.fetch(request);
