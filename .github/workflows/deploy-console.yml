@@ -26,6 +26,7 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: test -n "$CONVEX_DEPLOY_KEY" && test -n "$CLOUDFLARE_API_TOKEN"
+      - run: npm ci
       - run: npm ci --prefix portal
       - run: npm test && npm test --prefix portal
       - run: python3 scripts/prepare-site-study.py && npm run build
