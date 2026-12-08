@@ -225,8 +225,7 @@ function mountStudy() {
     updateEnergyHistory?.(campus.value, result);
 
     const notes = [];
-    if (result?.equity.multipleIRRs) notes.push('The final debt repayment produces two possible equity IRRs. Shown is the one nearest the workbook’s monthly starting guess.');
-    else if (result?.equity.investedCapital > 0 && result.equity.irr === null) notes.push('The modeled equity cash flows have no calculable IRR.');
+    if (result?.equity.investedCapital > 0 && result.equity.irr === null) notes.push('The modeled equity cash flows have no calculable IRR.');
     if (result?.project.breakevenUtilization > 1 || result?.equity.breakevenUtilization > 1) notes.push('Breakeven above 100% utilization means the selected GPU-hour rate cannot meet the required return at full capacity.');
     $('returns-note').textContent = notes.join(' ');
 
