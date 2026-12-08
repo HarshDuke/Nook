@@ -275,8 +275,9 @@ export const portal = mutation({
         if (typeof i.requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(i.requestId))
           throw Error("Invalid submission ID");
         fields.requestId=i.requestId;
-        fields.description=clean(i.description || "",1200);
-        if(!fields.description) throw Error("Enter a site description");
+        const description=clean(i.description || "",1200);
+        if(!description && studySource(p.company)!=="Sky Harbour") throw Error("Enter a site description");
+        if(description) fields.description=description;
         const existing=await db.query("submissions").withIndex("personRequest", q=>q.eq("person",p._id).eq("requestId",i.requestId)).first();
         if(existing) return true;
       }
