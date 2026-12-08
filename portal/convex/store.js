@@ -285,6 +285,16 @@ export const portal = mutation({
       await log(db,p._id,"Submitted site",fields.site);
       return true;
     }
+    if (a.op === "setSiteRequestVisibility") {
+      if (studySource(p.company) !== "Sky Harbour" || typeof i.hidden !== "boolean")
+        throw Error("Site request unavailable");
+      const requestId = clean(i.requestId, 36);
+      const row = requestId && await db.query("submissions")
+        .withIndex("personRequest", q => q.eq("person", p._id).eq("requestId", requestId)).unique();
+      if (!row) throw Error("Site request unavailable");
+      await db.patch(row._id, {hiddenFromSites: i.hidden});
+      return true;
+    }
     if (a.op === "mine")
       return db
         .query("submissions")

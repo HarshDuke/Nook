@@ -498,7 +498,7 @@ function openSiteForm(panel,preview,onSubmitted) {
     try {
       if(!preview) {
         await api("submit",{...values,requestId});
-        onSubmitted?.(values);
+        onSubmitted?.({...values,requestId});
       }
       const done=el("div",null,"site-success");
       done.setAttribute("role","status");
@@ -526,6 +526,8 @@ function showSkyStudy(panel) {
 }
 function showSkySites(panel,name,preview,shared,requests) {
   const wrapper=el("div",null,"site-list");
+  const feedback=el("div",null,"site-request-feedback");
+  feedback.setAttribute("aria-live","polite");
   const sites=el("table");
   sites.setAttribute("aria-label","Sky Harbour sites");
   const header=el("tr");
@@ -536,7 +538,12 @@ function showSkySites(panel,name,preview,shared,requests) {
   }
   sites.append(el("thead"),el("tbody"));
   sites.tHead.append(header);
-  const addRow=({site,address,campus})=>{
+  const empty=el("p","No sites yet.");
+  const updateEmpty=()=>{
+    wrapper.hidden=sites.tBodies[0].rows.length===0;
+    empty.hidden=!wrapper.hidden;
+  };
+  const addRow=({site,address,campus,requestId})=>{
     const row=el("tr");
     const title=el("th",site);
     title.scope="row";
@@ -553,6 +560,38 @@ function showSkySites(panel,name,preview,shared,requests) {
       study.disabled=true;
     }
     action.append(study);
+    if(!preview && requestId) {
+      const hide=button("Hide request",async ()=>{
+        hide.disabled=true;
+        try {
+          await api("setSiteRequestVisibility",{requestId,hidden:true});
+          row.remove();
+          updateEmpty();
+          const undo=button("Undo",async ()=>{
+            undo.disabled=true;
+            try {
+              await api("setSiteRequestVisibility",{requestId,hidden:false});
+              sites.tBodies[0].append(row);
+              updateEmpty();
+              hide.disabled=false;
+              feedback.replaceChildren();
+              hide.focus();
+            } catch(error) {
+              undo.disabled=false;
+              message(feedback,error.message);
+            }
+          });
+          feedback.replaceChildren(el("span",site+" hidden from Sites."),undo);
+          undo.focus();
+        } catch(error) {
+          hide.disabled=false;
+          message(feedback,error.message);
+        }
+      });
+      hide.className="site-hide-request";
+      hide.setAttribute("aria-label","Hide request for "+site);
+      action.append(hide);
+    }
     row.append(title,el("td",address),el("td",campus ? "Study complete" : "Study requested"),action);
     return row;
   };
@@ -563,15 +602,12 @@ function showSkySites(panel,name,preview,shared,requests) {
   }
   for(const request of requests) sites.tBodies[0].append(addRow(request));
   wrapper.append(sites);
-  const empty=el("p","No sites yet.");
-  empty.hidden=Boolean(sites.tBodies[0].rows.length);
-  wrapper.hidden=!empty.hidden;
+  updateEmpty();
   const onSubmitted=values=>{
     sites.tBodies[0].append(addRow(values));
-    empty.hidden=true;
-    wrapper.hidden=false;
+    updateEmpty();
   };
-  panel.append(siteHeading(panel,name,preview,onSubmitted),wrapper,empty);
+  panel.append(siteHeading(panel,name,preview,onSubmitted),wrapper,empty,feedback);
 }
 async function company(p, name, page, previewRows, previewSubmissions) {
   if (studySource(name) === "Sky Harbour") {
@@ -581,7 +617,7 @@ async function company(p, name, page, previewRows, previewSubmissions) {
       page==="Sites" ? (preview ? previewSubmissions ?? [] : api("mine")) : [],
     ]);
     const shared=["Sugar Land Regional Airport","Nashville International Airport"].every(site=>reports.some(r=>r.site===site));
-    if(page==="Sites") showSkySites(p,name,preview,shared,submissions.filter(row=>row.requestId));
+    if(page==="Sites") showSkySites(p,name,preview,shared,submissions.filter(row=>row.requestId&&!row.hiddenFromSites));
     else if(shared) showSkyStudy(p);
     else p.append(el("p","The portfolio study has not been shared."));
     return;

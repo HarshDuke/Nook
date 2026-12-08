@@ -46,6 +46,11 @@ try {
         const payload=req.postDataJSON();
         if(op==='sites') return route.fulfill({json:['Sugar Land Regional Airport','Nashville International Airport'].map(site=>({site}))});
         if(op==='mine') return route.fulfill({json:siteRequests});
+        if(op==='setSiteRequestVisibility') {
+          const request=siteRequests.find(row=>row.requestId===payload.requestId);
+          request.hiddenFromSites=payload.hidden;
+          return route.fulfill({json:true});
+        }
         if(op==='submit') {
           assert.equal(payload.site,'Test site');
           assert.equal(payload.address,'100 Test Road');
@@ -206,6 +211,15 @@ try {
     await page.reload();
     await requested.getByText('100 Test Road',{exact:true}).waitFor();
     assert.ok(await requested.getByRole('button',{name:/View study/}).isDisabled());
+    await requested.getByRole('button',{name:'Hide request for Test site',exact:true}).click();
+    await requested.waitFor({state:'hidden'});
+    await page.getByRole('button',{name:'Undo',exact:true}).click();
+    await requested.waitFor({state:'visible'});
+    await requested.getByRole('button',{name:'Hide request for Test site',exact:true}).click();
+    await requested.waitFor({state:'hidden'});
+    await page.reload();
+    await sites.getByText('Study complete',{exact:true}).first().waitFor();
+    assert.equal(await requested.count(),0);
     assert.deepEqual(errors,[]);
     await page.close();
   }

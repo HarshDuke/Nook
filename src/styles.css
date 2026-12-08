@@ -148,6 +148,9 @@
 .site-list .site-study-link{display:inline-block;padding:7px 12px;margin:0;border-radius:6px;background:#e7efdf;color:#183e31;font:600 14px/1.3 var(--sans);white-space:nowrap;text-decoration:none}
 .site-list a.site-study-link:hover{text-decoration:underline}
 .portal-shell .site-list button.site-study-link:disabled{background:#eee;color:#60665e;opacity:1;cursor:default}
+.portal-shell .site-hide-request,.portal-shell .site-request-feedback button{padding:4px 0;margin:4px 0;background:transparent;color:#38634e;text-decoration:underline;font-size:13px;border-radius:0}
+.portal-shell .site-hide-request{display:block}
+.site-request-feedback:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;font-size:14px}
 
 
 .users-directory{overflow:auto;margin:16px 0 28px;border:1px solid #d5dfd7;border-radius:10px}
