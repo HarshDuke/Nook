@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cashFlowSteps, studyFinancials} from '../public/nook-studies/financial-model.js';
+import {cashFlowPeriods, cashFlowSteps, studyFinancials} from '../public/nook-studies/financial-model.js';
 
 const model = {
   assumptions: {
@@ -70,4 +70,15 @@ test('facility allowance follows installed IT MW independently of legacy retrofi
     assert.deepEqual(calculate({retrofitCase}), base);
   }
   assert.equal(calculate({interconnectionMW: 1}).retrofitCapex, 0);
+});
+
+test('annual timeline assigns the last operating month to exit exactly once', () => {
+  const result = calculate();
+  const periods = cashFlowPeriods(result, 60);
+  assert.deepEqual(periods.filter(p => p.stage === 'operation').map(p => p.months), [12,12,12,12,11]);
+  for (const basis of [1,2]) {
+    const sum = rows => rows.reduce((n,row) => n + (row[basis] ?? 0), 0);
+    const expected = sum(cashFlowSteps(result, 'investment')) + 59 * sum(cashFlowSteps(result, 'operation')) + sum(cashFlowSteps(result, 'exit'));
+    assert.ok(Math.abs(periods.reduce((n,p) => n + sum(p.rows), 0) - expected) < .00001);
+  }
 });

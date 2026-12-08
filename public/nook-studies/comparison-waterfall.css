@@ -19,3 +19,17 @@
   .charts td svg{height:28px}
   .charts td span{min-width:0}
 }
+
+.period-scroll{overflow-x:auto;padding:3px}
+#cash-flow-periods{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(72px,1fr);min-width:100%;width:max-content}
+.period-button{border:0;background:transparent;border-radius:4px;cursor:pointer;padding:6px 0;text-align:center;font:inherit;color:inherit}
+.period-button:hover,.period-button[aria-pressed=true]{background:#e7ede0}
+.period-button[aria-pressed=true] .period-label{text-decoration:underline;text-underline-offset:4px;font-weight:700}
+.period-button:focus-visible{outline:2px solid #244a36;outline-offset:-2px}
+.period-plot{display:block;position:relative;height:112px}
+.period-plot::before{content:'';position:absolute;left:0;right:0;top:var(--zero);border-top:1px solid #9ca899}
+.period-bar{position:absolute;left:30%;width:40%;top:var(--top);height:var(--height);background:#428065}
+.period-button[data-stage=investment] .period-bar{background:#a66549}
+.period-button[data-stage=exit] .period-bar{background:#616a98}
+.period-label,.period-amount{display:block;font-size:13px}.period-amount{font-variant-numeric:tabular-nums}
+#period-detail{margin:18px 0}
