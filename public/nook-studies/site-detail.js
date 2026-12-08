@@ -48,25 +48,9 @@ function mountStudy() {
     residual: assumptions.residualShare * 100,
     'gpu-rate': rackUnits[defaultChip].rent,
     pue: workbookModel.pueCases.Base,
-    retrofit: modelDefaults.retrofitCase,
   };
   const pueButtons = [];
-  $('retrofit-row').hidden = false;
   $('pue-row').hidden = false;
-  for (const [name, share] of Object.entries(workbookModel.retrofitCases)) {
-    const label = document.createElement('label');
-    label.className = 'chip-choice';
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = 'retrofit';
-    input.value = name;
-    const title = document.createElement('span');
-    const amount = document.createElement('small');
-    amount.textContent = percent.format(share) + ' of benchmark';
-    title.append(name, amount);
-    label.append(input, title);
-    $('retrofit-options').append(label);
-  }
   const pue = $('pue');
   for (const [name, value] of Object.entries(workbookModel.pueCases)) {
     const button = document.createElement('button');
@@ -80,14 +64,29 @@ function mountStudy() {
     pueButtons.push({button, value});
     $('pue-markers').append(button);
   }
-  const retrofit = form.elements.namedItem('retrofit');
 
   function detailList(id, rows) {
     const list = $(id);
     list.replaceChildren();
-    for (const [label, value] of rows) {
+    for (const [label, value, explanation] of rows) {
       const term = document.createElement('dt');
       term.textContent = label;
+      if (explanation) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'assumption-info';
+        button.textContent = 'i';
+        button.setAttribute('aria-label', 'About ' + label);
+        const tip = document.createElement('span');
+        tip.id = 'tip-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        tip.className = 'assumption-tip';
+        tip.setAttribute('role', 'tooltip');
+        tip.textContent = explanation;
+        button.setAttribute('aria-describedby', tip.id);
+        button.addEventListener('click', () => button.focus());
+        button.addEventListener('keydown', event => { if (event.key === 'Escape') button.blur(); });
+        term.append(button, tip);
+      }
       const description = document.createElement('dd');
       description.textContent = value;
       list.append(term, description);
@@ -119,7 +118,6 @@ function mountStudy() {
       residualShare: $('residual').valueAsNumber / 100,
       loadMode: 'profile',
       peakShavePct: $('peak-shave').valueAsNumber,
-      retrofitCase: retrofit?.value || defaults.retrofit,
       pue: $('pue').valueAsNumber,
     };
   }
@@ -179,6 +177,8 @@ function mountStudy() {
       ? `${numbers.format(result.racks)} ${result.racks === 1 ? 'rack' : 'racks'} · ${numbers.format(result.gpus)} GPUs · ${numbers.format(result.headroomKW / 1000)} MW facility headroom`
       : '';
     renderReturns('project', result?.project);
+    $('headline-payback').textContent = $('project-payback').textContent;
+    $('yearly-cash-flow').textContent = format(result?.yearlyProjectCashFlow, dollars);
     renderReturns('equity', result?.equity);
     renderCashFlow(result);
     updateEnergyHistory?.(campus.value, result);
@@ -191,21 +191,20 @@ function mountStudy() {
 
     const a = assumptions;
     detailList('assumptions', [
-      ['Availability', percent.format(a.availability)],
-      ['Engineering utilization', percent.format(a.engineeringUtilization)],
-      ['Power usage effectiveness (PUE)', format(result?.pue, ratio)],
-      ['Off-rack networking and management', percent.format(a.offRackShare)],
-      ['Electricity price', result ? numbers.format(result.electricityRate * 100) + ' ¢/kWh' : '—'],
-      ['Rental benchmark per GPU-hour', format(result?.rack.rent, price)],
-      ['Rack capex reference', format(result?.rack.price, dollars)],
-      ['Site retrofit share', format(workbookModel.retrofitCases[retrofit?.value], percent)],
-      ['Battery round-trip efficiency', format(a.batteryEfficiency, percent)],
-      ['Project term', a.term / 12 + ' years'],
-      ['Debt structure', 'Interest-only, repaid at exit'],
+      ['Availability', percent.format(a.availability), 'Share of modeled hours the GPUs are available to rent. Commercial utilization is applied to these available hours.'],
+      ['Engineering utilization', percent.format(a.engineeringUtilization), 'Share of rack power capacity used when sizing the deployment. The model rounds down to whole racks.'],
+      ['Power usage effectiveness (PUE)', format(result?.pue, ratio), 'Total facility power divided by IT power. At a PUE of 1.40, delivering 1 MW to IT requires 1.40 MW at the facility.'],
+      ['Off-rack networking and management', percent.format(a.offRackShare), 'Share of IT power reserved for networking and management equipment outside the compute racks.'],
+      ['Electricity price', result ? numbers.format(result.electricityRate * 100) + ' ¢/kWh' : '—', 'Modeled electricity price for this campus, applied to facility energy and battery losses.'],
+      ['Rental benchmark per GPU-hour', format(result?.rack.rent, price), 'Reference hourly rental price for one GPU of the selected type. The rate in the control panel sets modeled revenue.'],
+      ['Rack capex reference', format(result?.rack.price, dollars), 'Estimated upfront purchase price of one complete server rack of the selected type.'],
+      ['Battery round-trip efficiency', format(a.batteryEfficiency, percent), 'Share of charging energy recovered when the battery discharges.'],
+      ['Project term', a.term / 12 + ' years', 'Length of the modeled cash flows used to calculate returns and payback.'],
+      ['Debt structure', 'Interest-only, repaid at exit', 'The model pays interest monthly and repays the outstanding loan principal at the end of the project.'],
     ]);
     detailList('operating-detail', [
       ['Server capex', format(result?.serverCapex, dollars)],
-      ['Site retrofit capex', format(result?.retrofitCapex, dollars)],
+      ['Facility CapEx', format(result?.retrofitCapex, dollars)],
       ['Battery capex', format(result?.batteryCapex, dollars)],
       ['IT load before off-rack networking', result ? numbers.format(result.itKW / 1000) + ' MW' : '—'],
       ['Compute power used for rack sizing', result ? numbers.format(result.rackKW / 1000) + ' MW' : '—'],
@@ -225,7 +224,6 @@ function mountStudy() {
   function loadCampus() {
     const values = rememberedInputs.get(campus.value) ?? defaults;
     chip.value = values.chip;
-    if (retrofit) retrofit.value = values.retrofit;
     for (const [id] of sliders) $(id).value = values[id];
     render();
   }
@@ -242,7 +240,7 @@ function mountStudy() {
       if (rate.valueAsNumber === rackUnits[previousChip].rent) rate.value = rackUnits[chip.value].rent;
     }
     rememberedInputs.set(campus.value, {
-      chip: chip.value, retrofit: retrofit?.value ?? defaults.retrofit,
+      chip: chip.value,
       ...Object.fromEntries(sliders.map(([id]) => [id, $(id).value])),
     });
     render();
@@ -259,6 +257,7 @@ function mountStudy() {
   $('model-unavailable').hidden = true;
   $('study-controls').hidden = false;
   $('financial-summary').hidden = false;
+  $('study-details').hidden = false;
 }
 
 if (location.hostname === 'internal.nookinfra.com') {

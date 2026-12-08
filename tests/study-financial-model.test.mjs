@@ -4,7 +4,7 @@ import {cashFlowSteps, studyFinancials} from '../public/nook-studies/financial-m
 
 const model = {
   assumptions: {
-    pue: 1.2, engineeringUtilization: .8, offRackShare: .1, customerUtilization: .8,
+    facilityCostPerITMW: 10000000, pue: 1.2, engineeringUtilization: .8, offRackShare: .1, customerUtilization: .8,
     availability: .95, hoursPerMonth: 720, staffPerITMW: .25, salary: 100000,
     term: 36, depreciationMonths: 36, residualShare: .2,
     batteryPowerCost: 300, batteryEnergyCost: 200, batteryDepreciationMonths: 100, batteryOM: .02,
@@ -59,4 +59,15 @@ test('waterfall totals reconcile at investment, during operations and at exit', 
   assert.equal(total('investment', 2), result.debt - result.capex);
   assert.equal(total('operation', 2), total('operation', 1) - result.interest);
   assert.ok(Math.abs(total('exit', 2) - (total('operation', 2) + result.residual - result.debt)) < 1e-6);
+});
+
+
+test('facility allowance follows installed IT MW independently of legacy retrofit selection', () => {
+  const base = calculate();
+  const expected = (base.racks * base.rack.powerKW + base.itKW * model.assumptions.offRackShare) * 10000;
+  assert.equal(base.retrofitCapex, expected);
+  for (const retrofitCase of ['Reuse with hookups', 'Targeted upgrades', 'Major upgrades']) {
+    assert.deepEqual(calculate({retrofitCase}), base);
+  }
+  assert.equal(calculate({interconnectionMW: 1}).retrofitCapex, 0);
 });

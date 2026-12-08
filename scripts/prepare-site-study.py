@@ -48,6 +48,10 @@ with tempfile.TemporaryDirectory() as temp:
     model_path=os.environ.get('NOOK_STUDY_MODEL_PATH')
     model_file=Path(model_path) if model_path else root/'src/portal/study-model.json'
     preview['workbookModel']=json.loads(model_file.read_text())
+    if model_path:
+        # Export and portal use the same fixed facility allowance, including older snapshots.
+        canonical = json.loads((root/'src/portal/study-model.json').read_text())
+        preview['workbookModel']['assumptions']['facilityCostPerITMW'] = canonical['assumptions']['facilityCostPerITMW']
     preview_data=json.dumps(preview,separators=(',',':'))
     compact=json.loads(portfolio)
     (target/'sites.json').write_text(json.dumps(compact['sites']))

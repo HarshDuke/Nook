@@ -76,7 +76,7 @@ function returns(initial, monthly, exit, cashCosts, fullGPUHours, rent, billable
 export function studyFinancials({
   rackId, campus, interconnectionMW, maximumUsageMW, debtShare, interestRate,
   commercialUtilization, ratePerGPUHour, residualShare,
-  loadMode = 'manual', peakShavePct = 0, retrofitCase, pue,
+  loadMode = 'manual', peakShavePct = 0, pue,
 }, model) {
   const a = model.assumptions;
   const activePue = pue ?? a.pue;
@@ -119,9 +119,7 @@ export function studyFinancials({
   const gpus = racks * rack.gpus;
   const serverCapex = racks * rack.price;
   const designITMW = racks > 0 ? (racks * rack.powerKW + itKW * a.offRackShare) / 1000 : 0;
-  const retrofitShare = model.retrofitCases[retrofitCase ?? model.defaults.retrofitCase];
-  if (!Number.isFinite(retrofitShare)) throw new Error('Choose a supported retrofit case.');
-  const retrofitCapex = location.cost * designITMW * retrofitShare;
+  const retrofitCapex = designITMW * a.facilityCostPerITMW;
   const capex = serverCapex + retrofitCapex + batteryCapex;
   const debt = capex * debtShare, interest = debt * interestRate / 12;
   const fullGPUHours = gpus * a.availability * a.hoursPerMonth;
@@ -138,8 +136,9 @@ export function studyFinancials({
     batteryStatus: !target ? 'Manual peak override'
       : !target.feasible ? 'Target infeasible. Using no battery.'
         : sized ? 'Profile / sized battery' : 'Profile / no battery',
-    serverCapex, retrofitCapex, batteryCapex, monthlyBatteryOM,
+    designITMW, serverCapex, retrofitCapex, batteryCapex, monthlyBatteryOM,
     billableGPUHours, monthlyRevenue, monthlyElectricity, monthlyStaffing, residual,
+    yearlyProjectCashFlow: monthly * 12,
     monthlyDepreciation: serverCapex / a.depreciationMonths +
       (sized ? batteryCapex / a.batteryDepreciationMonths : 0),
     project: returns(-capex, monthly, residual, cashCosts, fullGPUHours, ratePerGPUHour, billableGPUHours, a.term),
@@ -152,7 +151,7 @@ export function cashFlowSteps(result, period) {
   if (period === 'investment') {
     return [
       ['Server capex', -result.serverCapex, -result.serverCapex],
-      ['Retrofit capex', -result.retrofitCapex, -result.retrofitCapex],
+      ['Facility CapEx', -result.retrofitCapex, -result.retrofitCapex],
       ['Battery capex', -result.batteryCapex, -result.batteryCapex],
       ['Debt funding', null, result.debt],
     ];
