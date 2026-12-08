@@ -186,7 +186,9 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
     </details>
   </section>
   <footer class="study-download" id="study-download" hidden>
-    <button type="button" id="download-model">Download Excel model</button>
-    <p role="status" id="download-status"></p>
+    <form id="download-form" action="/site-files/study-model.xlsx" method="post" target="_top">
+      <input type="hidden" name="settings">
+      <button type="submit" id="download-model">Download Excel model</button>
+    </form>
   </footer>
 </main><script id="data" type="application/json">PORTFOLIO_JSON</script><script type="module" src="/nook-studies/site-detail.js"></script></html>
