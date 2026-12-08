@@ -57,6 +57,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 .model-assumptions > summary,.study-controls > summary{font-size:19px}
 .study-controls:not([open]){padding-bottom:0}
 #summary-heading{font-size:clamp(39px,calc(5vw + 3px),65px)}
+.study-intro{max-width:72ch;margin:0 0 16px;color:var(--muted)}
 .model-assumptions dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:0 0 12px;font-size:14px}
 .model-assumptions dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .economics details{margin-inline-start:clamp(8px,2vw,24px)}
@@ -94,7 +95,8 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
   <header><span class="logo">nook<i></i></span><a id="workspace" href="/portal#studies">Sky Harbour workspace</a></header>
   <p id="model-unavailable">The financial model is unavailable. Contact the Nook team for access.</p>
   <section class="financial-summary" id="financial-summary" aria-labelledby="summary-heading" hidden>
-    <div class="tools"><h1 id="summary-heading">Summary</h1><label>Campus <select id="campus"></select></label></div>
+    <div class="tools"><h1 id="summary-heading">Campus study</h1><label>Campus <select id="campus"></select></label></div>
+    <p class="study-intro">This sample study uses simulated campus electricity demand to estimate how much GPU capacity the site could support and what it would cost to deploy. The figures below show upfront investment, annual cash flow, and estimated payback before financing.</p>
     <p id="status" role="status"></p>
     <div class="investment">
       <div><span>CapEx</span><strong id="capex">—</strong></div>
