@@ -1008,8 +1008,9 @@ function viewerHome({company:org, member, previewRows, submissions, identity}) {
   if (org) {
     const group = el("span",null,"sage-group");
     group.setAttribute("role","group");
-    group.setAttribute("aria-label",org + " workspace");
-    group.append(el("strong",org));
+    const orgLabel = org === "Sky Harbour sample" ? "Sky Harbour" : org;
+    group.setAttribute("aria-label",orgLabel + " workspace");
+    group.append(el("strong",orgLabel));
     nav.append(group);
     for (const label of ["Sites","Studies"]) tabs.push({key:label.toLowerCase(),label,nav:group,show:p=>company(p,org,label,previewRows)});
   }
