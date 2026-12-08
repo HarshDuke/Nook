@@ -171,3 +171,15 @@ export function cashFlowSteps(result, period) {
   }
   return steps;
 }
+
+export function cashFlowPeriods(result, termMonths) {
+  const periods = [{label: 'Year 0', stage: 'investment', rows: cashFlowSteps(result, 'investment')}];
+  for (let start = 1; start < termMonths; start += 12) {
+    const months = Math.min(12, termMonths - start);
+    const rows = cashFlowSteps(result, 'operation').map(([label, project, equity]) =>
+      [label, project === null ? null : project * months, equity * months]);
+    periods.push({label: 'Year ' + (1 + (start - 1) / 12), stage: 'operation', start, months, rows});
+  }
+  periods.push({label: 'Exit', stage: 'exit', rows: cashFlowSteps(result, 'exit')});
+  return periods;
+}

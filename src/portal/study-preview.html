@@ -96,7 +96,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <p id="deployment"></p>
     </div>
     <table class="return-table" aria-label="Project and equity returns">
-      <thead><tr><th scope="col">Metric</th><th scope="col">Unlevered project</th><th scope="col">Levered equity</th></tr></thead>
+      <thead><tr><td></td><th scope="col">Unlevered project</th><th scope="col">Levered equity</th></tr></thead>
       <tbody>
         <tr><th scope="row">Annualized IRR</th><td id="project-irr">—</td><td id="equity-irr">—</td></tr>
         <tr><th scope="row">Payback</th><td id="project-payback">—</td><td id="equity-payback">—</td></tr>
@@ -106,6 +106,18 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
     </table>
     <p id="returns-note" class="model-note"></p>
   </section>
+  <details class="model-assumptions" id="cash-flow-waterfall" open hidden>
+    <summary>Cash flow waterfall</summary>
+    <div id="cash-flow-content">
+      <p class="model-note">Unlevered project cash flow · USD</p>
+      <div class="period-scroll"><div id="cash-flow-periods" role="group" aria-label="Select a cash flow period"></div></div>
+      <section id="period-detail">
+        <h3 id="period-heading"></h3>
+        <p id="period-description" class="model-note"></p>
+        <div class="charts" id="period-waterfall"></div>
+      </section>
+    </div>
+  </details>
   <section class="study-controls" id="study-controls" aria-labelledby="control-heading" hidden>
     <div class="tools"><h2 id="control-heading">Control panel</h2></div>
     <form id="study-inputs">
@@ -157,27 +169,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
         </label>
       </div>
     </details>
-    <details class="model-assumptions" id="cash-flow-waterfall">
-      <summary>Cash flow waterfall</summary>
-      <p id="cash-flow-note" class="model-note"></p>
-      <div id="cash-flow-stages">
-        <section class="cash-flow-stage" data-cash-flow="investment" aria-labelledby="investment-heading">
-          <h4 id="investment-heading">Initial investment</h4>
-          <p class="model-note">Month 0. Debt funding reduces the upfront cash paid by equity.</p>
-          <div class="charts"></div>
-        </section>
-        <section class="cash-flow-stage" data-cash-flow="operation" aria-labelledby="operation-heading">
-          <h4 id="operation-heading">Operating month</h4>
-          <p class="model-note">A typical operating month. Interest is paid by equity.</p>
-          <div class="charts"></div>
-        </section>
-        <section class="cash-flow-stage" data-cash-flow="exit" aria-labelledby="exit-heading">
-          <h4 id="exit-heading">Exit month</h4>
-          <p class="model-note">Both columns include residual proceeds, and equity repays the outstanding principal.</p>
-          <div class="charts"></div>
-        </section>
-      </div>
-    </details>
+
     <details class="model-assumptions">
       <summary>Model assumptions</summary>
       <dl id="assumptions"></dl>

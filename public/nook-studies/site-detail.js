@@ -1,4 +1,4 @@
-import {cashFlowSteps, studyFinancials} from './financial-model.js';
+import {cashFlowPeriods, studyFinancials} from './financial-model.js';
 import {comparisonWaterfall} from './comparison-waterfall.js';
 import {mountEnergyHistory} from './energy-history.js';
 
@@ -20,7 +20,7 @@ function mountStudy() {
     ['utilization', '%'], ['gpu-rate', '$'], ['residual', '%'],
   ];
   const chip = form.elements.namedItem('chip');
-  const cashFlowStages = [...document.querySelectorAll('[data-cash-flow]')];
+  let selectedPeriod = 0;
   async function loadEnergyProfile(code) {
     const trace = traces?.[code];
     if (!trace) throw new Error('Could not load the campus energy profile.');
@@ -128,18 +128,49 @@ function mountStudy() {
   });
 
   function renderCashFlow(result) {
-    $('cash-flow-stages').hidden = !result;
-    $('cash-flow-note').textContent = result
-      ? 'Each stage uses its own scale.'
-      : 'Enter valid inputs to see cash flow.';
+    $('cash-flow-content').hidden = !result;
     if (!result) return;
-    for (const stage of cashFlowStages) {
-      stage.querySelector('.charts').replaceChildren(comparisonWaterfall({
-        accessibleLabel: stage.querySelector('h4').textContent + ' cash flow in US dollars',
-        rows: cashFlowSteps(result, stage.dataset.cashFlow),
+    const periods = cashFlowPeriods(result, assumptions.term);
+    const totals = periods.map(({rows}) => rows.reduce((sum, row) => sum + (row[1] ?? 0), 0));
+    const max = Math.max(0, ...totals);
+    const range = max - Math.min(0, ...totals) || 1;
+    const chart = $('cash-flow-periods');
+    chart.style.setProperty('--zero', (max / range * 100) + '%');
+    const compact = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1});
+    function select(index) {
+      selectedPeriod = index;
+      const period = periods[index];
+      for (const [i, button] of Array.from(chart.children).entries()) {
+        button.setAttribute('aria-pressed', String(i === index));
+      }
+      $('period-heading').textContent = period.stage === 'operation' ? period.label + ' · Operations'
+        : period.stage === 'investment' ? 'Initial investment' : 'Exit month';
+      $('period-description').textContent = period.stage === 'operation'
+        ? 'Months ' + period.start + '–' + (period.start + period.months - 1) + ' of operations.'
+        : period.stage === 'investment' ? 'Month 0 · Upfront capital and debt funding.'
+        : 'Month ' + assumptions.term + ' · Final operating cash flow, server sale and debt repayment.';
+      $('period-waterfall').replaceChildren(comparisonWaterfall({
+        accessibleLabel: $('period-heading').textContent + ' cash flow in US dollars', rows: period.rows,
         titles: ['Unlevered project', 'Levered equity'],
       }));
     }
+    chart.replaceChildren(...periods.map((period, i) => {
+      const value = totals[i];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'period-button';
+      button.dataset.stage = period.stage;
+      button.setAttribute('aria-controls', 'period-detail');
+      button.setAttribute('aria-label', period.label + ', ' + dollars.format(value));
+      button.style.setProperty('--top', (max - Math.max(value, 0)) / range * 100 + '%');
+      button.style.setProperty('--height', Math.abs(value) / range * 100 + '%');
+      button.innerHTML = '<span class="period-plot"><span class="period-bar"></span></span><span class="period-label"></span><span class="period-amount"></span>';
+      button.querySelector('.period-label').textContent = period.label;
+      button.querySelector('.period-amount').textContent = compact.format(value);
+      button.addEventListener('click', () => select(i));
+      return button;
+    }));
+    select(selectedPeriod);
   }
 
   function render() {
@@ -257,6 +288,7 @@ function mountStudy() {
   $('model-unavailable').hidden = true;
   $('study-controls').hidden = false;
   $('financial-summary').hidden = false;
+  $('cash-flow-waterfall').hidden = false;
   $('study-details').hidden = false;
 }
 
