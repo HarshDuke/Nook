@@ -52,6 +52,7 @@
     "interestRate": 0.08
   },
   "assumptions": {
+    "facilityCostPerITMW": 10000000,
     "pue": 1.4,
     "engineeringUtilization": 0.75,
     "offRackShare": 0.065,

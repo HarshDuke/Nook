@@ -20,10 +20,9 @@ export async function matchesStudyWorkbook(bytes) {
 }
 
 export function validStudyWorkbookSettings(settings, model) {
-  return settings && ['campus', 'rackId', 'retrofitCase'].every(key => typeof settings[key] === 'string') &&
+  return settings && ['campus', 'rackId'].every(key => typeof settings[key] === 'string') &&
     Object.hasOwn(workbookLocations, settings.campus) &&
     Object.hasOwn(model.racks, settings.rackId) &&
-    Object.hasOwn(model.retrofitCases, settings.retrofitCase) &&
     Number.isInteger(settings.peakShavePct) &&
     Object.entries(studyInputRanges).every(([name, [min, max]]) =>
       Number.isFinite(settings[name]) && settings[name] >= min && settings[name] <= max);
@@ -54,11 +53,25 @@ export function createStudyWorkbook(bytes, settings, model) {
   const controls = {
     B6: workbookLocations[settings.campus], B7: rack.name, B8: settings.interconnectionMW,
     B11: pueCase ?? 'Base', B14: null, B15: settings.peakShavePct / 100,
-    B33: settings.retrofitCase, B43: settings.commercialUtilization, B45: settings.ratePerGPUHour * rack.gpus,
+    B33: 'Fixed facility allowance', B37: model.assumptions.facilityCostPerITMW, B39: 1,
+    A32: 'Facility infrastructure', A33: 'Cost basis', D33: 'Fixed assumption',
+    F33: 'Applied to installed design IT capacity.', A37: 'Facility cost per installed IT MW',
+    D37: 'Fixed assumption', F37: 'Includes site work, power, cooling and installation.',
+    A40: 'Facility infrastructure CapEx', D40: 'Facility calculation',
+    F40: 'Installed design IT MW × facility cost per installed IT MW.', B43: settings.commercialUtilization, B45: settings.ratePerGPUHour * rack.gpus,
     B51: settings.debtShare, B52: settings.interestRate, B53: settings.residualShare,
   };
   let inputs = read(inputPart);
   for (const [ref, value] of Object.entries(controls)) inputs = writeStudyCell(inputs, ref, value);
+
+  // These template rows held the retired scenarios. Leave the multiplier at one
+  // for the existing sensitivity formulas, and suppress the old case selector.
+  inputs = inputs.replace(/<x:row r="(34|35|36|39)"/g, '<x:row hidden="1" r="$1"');
+  inputs = inputs.replace(/<x:dataValidations count="(\d+)"([^>]*)>([\s\S]*?)<\/x:dataValidations>/,
+    (original, count, attrs, children) => {
+      const remaining = children.replace(/<x:dataValidation\b[^>]*sqref="B33"[^>]*>[\s\S]*?<\/x:dataValidation>/, '');
+      return remaining === children ? original : '<x:dataValidations count="' + (Number(count) - 1) + '"' + attrs + '>' + remaining + '</x:dataValidations>';
+    });
 
   if (!pueCase) {
     inputs = writeStudyCell(inputs, 'A12', 'Custom PUE override');
