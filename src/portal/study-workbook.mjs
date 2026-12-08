@@ -13,6 +13,8 @@ const studyInputRanges = {
   debtShare: [0, 1], interestRate: [0, .25], commercialUtilization: [0, 1],
   ratePerGPUHour: [0, 20], residualShare: [0, 1],
 };
+const projectReturnRow = 54;
+const equityReturnRow = 55;
 
 export async function matchesStudyWorkbook(bytes) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -61,8 +63,8 @@ function lifetimeBreakevenSummary(summary) {
   const months = 'ROUND(Inputs!$B$48*12,0)';
   const invalidTerm = 'OR(Inputs!$B$48*12<1,Inputs!$B$48*12>60,ABS(Inputs!$B$48*12-' + months + ')>0.000001)';
   for (const [column, inputRow, initial, costs, exit] of [
-    ['B', 64, 'Financials!C43', 'H8+H9+H11', 'SUM(Financials!D47:BK47)'],
-    ['C', 65, 'Financials!C48', 'H8+H9+H11+Financials!D55', 'SUM(Financials!D47:BK47)-SUM(Financials!D45:BK45)'],
+    ['B', projectReturnRow, 'Financials!C43', 'H8+H9+H11', 'SUM(Financials!D47:BK47)'],
+    ['C', equityReturnRow, 'Financials!C48', 'H8+H9+H11+Financials!D55', 'SUM(Financials!D47:BK47)-SUM(Financials!D45:BK45)'],
   ]) {
     const monthlyRate = column + '33';
     const annuity = column + '34';
@@ -78,6 +80,25 @@ function lifetimeBreakevenSummary(summary) {
     for (const [row, formula, style] of formulas) summary = writeStudyCell(summary, column + row, {formula}, style);
   }
   return summary;
+}
+
+function insertFinancingReturns(inputs, settings, assumptions) {
+  // The pinned template has no merged cells or validation ranges below the insertion.
+  const shifted = inputs
+    .replace(/(<x:(?:row|c)\b[^>]*?\br="[A-Z]*)(\d+)"/g,
+      (cell, prefix, row) => Number(row) >= projectReturnRow ? prefix + (Number(row) + 2) + '"' : cell)
+    .replace(/(<x:f\b[^>]*>)([\s\S]*?)(<\/x:f>)/g, (_cell, start, formula, end) =>
+      start + formula.replace(/\bB(56|57|58|62)\b/g, (_ref, row) => 'B' + (Number(row) + 2)) + end);
+  const returns = [
+    [projectReturnRow, 'Unlevered project required return', settings.projectRequiredReturn ?? assumptions.projectRequiredReturn],
+    [equityReturnRow, 'Levered equity required return', settings.equityRequiredReturn ?? assumptions.equityRequiredReturn],
+  ];
+  const rows = returns.map(([row, label, value]) =>
+    '<x:row r="' + row + '"><x:c r="A' + row + '" s="242" t="str"><x:v>' + label + '</x:v></x:c>' +
+    '<x:c r="B' + row + '" s="246" t="n"><x:v>' + value + '</x:v></x:c>' +
+    '<x:c r="C' + row + '" s="242" t="str"><x:v>% per year</x:v></x:c>' +
+    '<x:c r="D' + row + '" s="242" t="str"><x:v>Editable financing assumption</x:v></x:c></x:row>').join('');
+  return shifted.replace('<x:row r="56"', rows + '<x:row r="56"');
 }
 
 export function createStudyWorkbook(bytes, settings, model) {
@@ -111,28 +132,28 @@ export function createStudyWorkbook(bytes, settings, model) {
       return remaining === children ? original : '<x:dataValidations count="' + (Number(count) - 1) + '"' + attrs + '>' + remaining + '</x:dataValidations>';
     });
 
+  inputs = insertFinancingReturns(inputs, settings, model.assumptions);
+  // Preserve links to the two staffing inputs that moved down with their section.
+  for (const number of [1, 4]) {
+    const part = worksheet(number);
+    write(part, read(part).replace(/(Inputs!\$?B\$?)(55|59)\b/g,
+      (_ref, prefix, row) => prefix + (Number(row) + 2)));
+  }
   if (!pueCase) {
     inputs = writeStudyCell(inputs, 'A12', 'Custom PUE override');
     inputs = writeStudyCell(inputs, 'B12', settings.pue, '245');
     const formula = xmlText('IF(B12="",INDEX(\'Location & Power\'!$F$4:$F$6,MATCH(B11,\'Location & Power\'!$E$4:$E$6,0)),B12)');
-    inputs = inputs.replace('</x:sheetData>', '<x:row r="63"><x:c r="A63" t="str"><x:v>Active PUE</x:v></x:c>' +
-      '<x:c r="B63"><x:f>' + formula + '</x:f></x:c></x:row></x:sheetData>');
+    inputs = inputs.replace('</x:sheetData>', '<x:row r="65"><x:c r="A65" t="str"><x:v>Active PUE</x:v></x:c>' +
+      '<x:c r="B65"><x:f>' + formula + '</x:f></x:c></x:row></x:sheetData>');
     const pueLookup = /INDEX\('Location &amp; Power'!\$F\$4:\$F\$6,MATCH\(Inputs!\$?B\$?11,'Location &amp; Power'!\$E\$4:\$E\$6,0\)\)/g;
     for (const [number, count] of [[1, 1], [4, 1], [6, 64]]) {
       const part = worksheet(number);
       const xml = read(part);
       if ([...xml.matchAll(pueLookup)].length !== count) throw new Error('Template PUE formulas changed.');
-      write(part, xml.replace(pueLookup, 'Inputs!$B$63'));
+      write(part, xml.replace(pueLookup, 'Inputs!$B$65'));
     }
   }
-  const requiredReturns = [
-    [64, 'Unlevered project required return', settings.projectRequiredReturn ?? model.assumptions.projectRequiredReturn],
-    [65, 'Levered equity required return', settings.equityRequiredReturn ?? model.assumptions.equityRequiredReturn],
-  ];
-  const returnRows = requiredReturns.map(([row, label, value]) =>
-    '<x:row r="' + row + '"><x:c r="A' + row + '" s="242" t="str"><x:v>' + label + '</x:v></x:c>' +
-    '<x:c r="B' + row + '" s="246" t="n"><x:v>' + value + '</x:v></x:c></x:row>').join('');
-  write(inputPart, inputs.replace('</x:sheetData>', returnRows + '</x:sheetData>'));
+  write(inputPart, inputs);
   const summaryPart = worksheet(1);
   write(summaryPart, lifetimeBreakevenSummary(read(summaryPart)));
 
