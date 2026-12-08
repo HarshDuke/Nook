@@ -71,7 +71,7 @@ function mountStudy() {
   function detailList(id, rows) {
     const list = $(id);
     list.replaceChildren();
-    for (const [label, value, explanation] of rows) {
+    for (const [label, value, explanation, isComponent] of rows) {
       const term = document.createElement('dt');
       term.textContent = label;
       if (explanation) {
@@ -92,6 +92,10 @@ function mountStudy() {
       }
       const description = document.createElement('dd');
       description.textContent = value;
+      if (isComponent) {
+        term.className = 'calculation-component';
+        description.className = 'calculation-component';
+      }
       list.append(term, description);
     }
   }
@@ -245,45 +249,53 @@ function mountStudy() {
     const r = result;
     const quantity = (value, unit) => Number.isFinite(value) ? numbers.format(value) + unit : '—';
     const money = value => format(value, dollars);
+    const component = (label, value) => [label, value, null, true];
+    const annualDepreciation = r?.monthlyDepreciation * 12;
     for (const [id, value] of [
       ['investment-total', r?.capex], ['revenue-total', r?.monthlyRevenue * 12],
-      ['opex-total', r?.annualOperatingCosts], ['electricity-total', r?.monthlyElectricity * 12],
+      ['opex-total', r?.annualOperatingCosts + annualDepreciation], ['electricity-total', r?.monthlyElectricity * 12],
       ['staffing-total', r?.monthlyStaffing * 12], ['maintenance-total', r?.monthlyBatteryOM * 12],
-      ['economics-cash-flow', r?.yearlyProjectCashFlow],
+      ['depreciation-total', annualDepreciation],
     ]) $(id).textContent = money(value);
 
     detailList('investment-rows', [
       ['Server racks', money(r?.serverCapex)],
-      ['Rack count × price per rack', r ? r.racks + ' × ' + money(r.rack.price) : '—'],
-      ['Server depreciation per year', money(r?.serverCapex * 12 / a.depreciationMonths)],
+      component('Rack count × price per rack', r ? r.racks + ' × ' + money(r.rack.price) : '—'),
       ['Facility CapEx', money(r?.retrofitCapex)],
-      ['Design IT capacity × cost per MW', r ? quantity(r.designITMW, ' MW') + ' × ' + money(a.facilityCostPerITMW) : '—'],
+      component('Design IT capacity × cost per MW', r ? quantity(r.designITMW, ' MW') + ' × ' + money(a.facilityCostPerITMW) : '—'),
       ['Battery CapEx', money(r?.batteryCapex)],
-      ['Battery power × cost per kW', r ? quantity(r.batteryPowerMW * 1000, ' kW') + ' × ' + money(a.batteryPowerCost) : '—'],
-      ['Usable storage × cost per kWh', r ? quantity(r.batteryUsableMWh * 1000, ' kWh') + ' × ' + money(a.batteryEnergyCost) : '—'],
-      ['Battery depreciation per year', money(r?.batteryCapex * 12 / a.batteryDepreciationMonths)],
+      component('Battery power × cost per kW', r ? quantity(r.batteryPowerMW * 1000, ' kW') + ' × ' + money(a.batteryPowerCost) : '—'),
+      component('(+) Usable storage × cost per kWh', r ? quantity(r.batteryUsableMWh * 1000, ' kWh') + ' × ' + money(a.batteryEnergyCost) : '—'),
     ]);
     detailList('revenue-rows', [
-      ['Installed GPUs', format(r?.gpus, numbers)],
-      ['Available GPU-hours per year', format(r?.fullGPUHours * 12, numbers)],
-      ['Commercial utilization', format(r?.commercialUtilization, percent)],
-      ['Billable GPU-hours per year', format(r?.billableGPUHours * 12, numbers)],
-      ['Rental rate per billable GPU-hour', format(r?.ratePerGPUHour, price)],
+      component('Installed GPUs', format(r?.gpus, numbers)),
+      component('(×) Modeled hours per year', format(a.hoursPerMonth * 12, numbers)),
+      component('(×) GPU availability', format(a.availability, percent)),
+      ['(=) Available GPU-hours per year', format(r?.fullGPUHours * 12, numbers)],
+      component('(×) Commercial utilization', format(r?.commercialUtilization, percent)),
+      ['(=) Billable GPU-hours per year', format(r?.billableGPUHours * 12, numbers)],
+      component('(×) Rental rate per billable GPU-hour', format(r?.ratePerGPUHour, price)),
     ]);
     detailList('electricity-rows', [
-      ['Facility consumption per year', quantity(r?.headroomKW * a.hoursPerMonth * 12, ' kWh')],
-      ['Battery charging losses per year', quantity(r?.annualBatteryLossesMWh * 1000, ' kWh')],
-      ['Total electricity purchased per year', quantity(r?.annualElectricityKWh, ' kWh')],
-      ['Site electricity rate', quantity(r?.electricityRate * 100, ' ¢/kWh')],
+      component('Facility consumption per year', quantity(r?.headroomKW * a.hoursPerMonth * 12, ' kWh')),
+      component('(+) Battery charging losses per year', quantity(r?.annualBatteryLossesMWh * 1000, ' kWh')),
+      ['(=) Total electricity purchased per year', quantity(r?.annualElectricityKWh, ' kWh')],
+      component('(×) Site electricity rate', quantity(r?.electricityRate * 100, ' ¢/kWh')),
     ]);
     detailList('staffing-rows', [
-      ['IT capacity', quantity(r?.itKW / 1000, ' MW')],
-      ['Staff per MW of IT capacity', format(a.staffPerITMW, numbers)],
-      ['Annual cost per employee', money(a.salary)],
+      component('IT capacity', quantity(r?.itKW / 1000, ' MW')),
+      component('(×) Staff per MW of IT capacity', format(a.staffPerITMW, numbers)),
+      component('(×) Annual cost per employee', money(a.salary)),
     ]);
     detailList('maintenance-rows', [
-      ['Battery CapEx', money(r?.batteryCapex)],
-      ['Annual maintenance share', format(a.batteryOM, percent)],
+      component('Upfront battery cost (maintenance basis)', money(r?.batteryCapex)),
+      component('(×) Annual maintenance rate', format(a.batteryOM, percent)),
+    ]);
+    detailList('depreciation-rows', [
+      ['Server depreciation per year', money(r?.serverCapex * 12 / a.depreciationMonths)],
+      component('Server CapEx ÷ depreciation term', r ? money(r.serverCapex) + ' ÷ ' + quantity(a.depreciationMonths / 12, ' years') : '—'),
+      ['(+) Battery depreciation per year', money(r?.batteryCapex * 12 / a.batteryDepreciationMonths)],
+      component('Battery CapEx ÷ depreciation term', r ? money(r.batteryCapex) + ' ÷ ' + quantity(a.batteryDepreciationMonths / 12, ' years') : '—'),
     ]);
   }
 
