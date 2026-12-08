@@ -125,7 +125,8 @@ export function studyFinancials({
   const fullGPUHours = gpus * a.availability * a.hoursPerMonth;
   const billableGPUHours = fullGPUHours * commercialUtilization;
   const monthlyRevenue = billableGPUHours * ratePerGPUHour;
-  const monthlyElectricity = (headroomKW * a.hoursPerMonth + annualBatteryLossesMWh * 1000 / 12) * electricityRate;
+  const annualElectricityKWh = headroomKW * a.hoursPerMonth * 12 + annualBatteryLossesMWh * 1000;
+  const monthlyElectricity = annualElectricityKWh * electricityRate / 12;
   const monthlyStaffing = itKW / 1000 * a.staffPerITMW * a.salary / 12;
   const cashCosts = monthlyElectricity + monthlyStaffing + monthlyBatteryOM;
   const monthly = monthlyRevenue - cashCosts;
@@ -138,7 +139,8 @@ export function studyFinancials({
         : sized ? 'Profile / sized battery' : 'Profile / no battery',
     designITMW, serverCapex, retrofitCapex, batteryCapex, monthlyBatteryOM,
     billableGPUHours, monthlyRevenue, monthlyElectricity, monthlyStaffing, residual,
-    yearlyProjectCashFlow: monthly * 12,
+    fullGPUHours, ratePerGPUHour, commercialUtilization, annualElectricityKWh,
+    annualOperatingCosts: cashCosts * 12, yearlyProjectCashFlow: monthly * 12,
     monthlyDepreciation: serverCapex / a.depreciationMonths +
       (sized ? batteryCapex / a.batteryDepreciationMonths : 0),
     project: returns(-capex, monthly, residual, cashCosts, fullGPUHours, ratePerGPUHour, billableGPUHours, a.term),
