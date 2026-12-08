@@ -34,11 +34,14 @@ export function validateSubmission(payload){
  if(typeof payload.submissionId!=='string'||!/^\w{8}-\w{4}-4\w{3}-[89ab]\w{3}-\w{12}$/i.test(payload.submissionId))throw new Error('Please reload the form and try again.');
  data.id=payload.submissionId;data.consentVersion='2026-11-22';return data;
 }
-async function boundedJson(request){
- if(!request.headers.get('content-type')?.startsWith('application/json'))throw new Error('Please use the site submission form.');
+async function boundedRequestText(request){
  const reader=request.body?.getReader();if(!reader)throw new Error('The submission is empty.');
  let size=0;const chunks=[];try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>24000){await reader.cancel();throw new Error('Your submission is too large. Please shorten the notes.');}chunks.push(value);}}finally{reader.releaseLock();}
- const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}return JSON.parse(new TextDecoder().decode(bytes));
+ const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}return new TextDecoder().decode(bytes);
+}
+async function boundedJson(request){
+ if(!request.headers.get('content-type')?.startsWith('application/json'))throw new Error('Please use the site submission form.');
+ return JSON.parse(await boundedRequestText(request));
 }
 async function submitSite(request,env){
  const url=new URL(request.url);if(request.headers.get('origin')!==url.origin)return json({error:'Please submit using the form on this website.'},403);
@@ -127,7 +130,18 @@ async function manageStudyWorkbook(request, db) {
 }
 
 async function downloadStudyWorkbook(request, db) {
- const settings = await boundedJson(request).catch(() => null);
+ const type = request.headers.get('content-type')?.split(';')[0];
+ let settings;
+ try {
+   if (type === 'application/x-www-form-urlencoded') {
+     const fields = new URLSearchParams(await boundedRequestText(request));
+     settings = JSON.parse(fields.get('settings'));
+   } else {
+     settings = await boundedJson(request);
+   }
+ } catch {
+   settings = null;
+ }
  if (!validStudyWorkbookSettings(settings, STUDY_MODEL)) {
    return json({error:'Check the control panel settings and try again.'},400);
  }

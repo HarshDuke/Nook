@@ -124,34 +124,9 @@ function mountStudy() {
     };
   }
 
-  const download = $('download-model');
-  const downloadStatus = $('download-status');
-  download?.addEventListener('click', async () => {
-    const settings = currentSettings();
-    download.disabled = true;
-    downloadStatus.textContent = 'Preparing your model…';
-    try {
-      const response = await fetch('/site-files/study-model.xlsx', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(settings),
-      });
-      if (!response.ok) {
-        const problem = await response.json().catch(() => ({}));
-        throw new Error(problem.error || 'The Excel model could not be downloaded.');
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `Nook-${settings.campus}-${settings.rackId.toUpperCase()}-Model.xlsx`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      downloadStatus.textContent = '';
-    } catch (error) {
-      downloadStatus.textContent = error.message;
-    } finally {
-      download.disabled = false;
-    }
+  const downloadForm = $('download-form');
+  downloadForm?.addEventListener('submit', () => {
+    downloadForm.elements.namedItem('settings').value = JSON.stringify(currentSettings());
   });
 
   function renderCashFlow(result) {
