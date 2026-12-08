@@ -107,10 +107,11 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <tbody>
         <tr><th scope="row">Annualized IRR</th><td id="project-irr">—</td><td id="equity-irr">—</td></tr>
         <tr><th scope="row">Payback</th><td id="project-payback">—</td><td id="equity-payback">—</td></tr>
-        <tr><th scope="row">Cash breakeven utilization</th><td id="project-utilization">—</td><td id="equity-utilization">—</td></tr>
-        <tr><th scope="row">Cash breakeven rent<span class="metric-unit"> per GPU-hour</span></th><td id="project-rent">—</td><td id="equity-rent">—</td></tr>
+        <tr><th scope="row">Lifetime breakeven utilization</th><td id="project-utilization">—</td><td id="equity-utilization">—</td></tr>
+        <tr><th scope="row">Lifetime breakeven rent<span class="metric-unit"> per GPU-hour</span></th><td id="project-rent">—</td><td id="equity-rent">—</td></tr>
       </tbody>
     </table>
+    <p class="model-note">Lifetime breakeven is the utilization or rent that brings net present value to zero at the annual required returns set in Adjust scenario.</p>
     <p id="returns-note" class="model-note"></p>
     </div>
   </section>
@@ -155,6 +156,8 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <label for="utilization"><span id="utilization-label">Commercial utilization</span><input id="utilization" aria-labelledby="utilization-label" type="range" min="0" max="100" step="1" value="75"><output id="utilization-value" for="utilization" aria-hidden="true">75%</output></label>
       <label for="gpu-rate"><span id="gpu-rate-label">Rate per GPU-hour</span><input id="gpu-rate" aria-labelledby="gpu-rate-label" type="range" min="0" max="20" step="0.01" value="0"><output id="gpu-rate-value" for="gpu-rate" aria-hidden="true"></output></label>
       <label for="residual"><span id="residual-label">Residual value (% of server capex)</span><input id="residual" aria-labelledby="residual-label" type="range" min="0" max="100" step="1" value="10"><output id="residual-value" for="residual" aria-hidden="true">10%</output></label>
+      <label for="project-return"><span id="project-return-label">Unlevered project required return</span><input id="project-return" aria-labelledby="project-return-label" type="range" min="0" max="100" step="0.5" value="12"><output id="project-return-value" for="project-return" aria-hidden="true">12%</output></label>
+      <label for="equity-return"><span id="equity-return-label">Levered equity required return</span><input id="equity-return" aria-labelledby="equity-return-label" type="range" min="0" max="100" step="0.5" value="18"><output id="equity-return-value" for="equity-return" aria-hidden="true">18%</output></label>
       <button type="reset" class="reset-controls">Reset to defaults</button>
     </form>
   </details>
@@ -192,7 +195,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
     <details class="model-assumptions">
       <summary>Model assumptions</summary>
       <dl id="assumptions"></dl>
-      <p class="model-note">Cash breakeven covers recurring electricity and staffing costs, plus interest for equity. Principal repayment and residual proceeds are included in returns at exit. Taxes, working capital, and financing fees are excluded.</p>
+      <p class="model-note">Lifetime breakeven includes upfront investment, operating cash flows and server resale proceeds. Equity cash flows also include debt funding, interest and repayment of principal. The model excludes taxes, working capital and financing fees.</p>
     </details>
   </section>
   <footer class="study-download" id="study-download" hidden>

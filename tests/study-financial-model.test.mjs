@@ -5,6 +5,7 @@ import {cashFlowPeriods, cashFlowSteps, studyFinancials} from '../public/nook-st
 const model = {
   assumptions: {
     facilityCostPerITMW: 10000000, pue: 1.2, engineeringUtilization: .8, offRackShare: .1, customerUtilization: .8,
+    projectRequiredReturn: .12, equityRequiredReturn: .18,
     availability: .95, hoursPerMonth: 720, staffPerITMW: .25, salary: 100000,
     term: 36, depreciationMonths: 36, residualShare: .2,
     batteryPowerCost: 300, batteryEnergyCost: 200, batteryDepreciationMonths: 100, batteryOM: .02,
@@ -49,6 +50,26 @@ test('financing and commercial inputs affect their respective returns', () => {
   assert.ok(calculate({ratePerGPUHour: 8}).monthlyRevenue > baseline.monthlyRevenue);
   assert.notEqual(calculate({rackId: 'h100'}).racks, baseline.racks);
   assert.equal(calculate({debtShare: 1}).equity.irr, null);
+});
+
+test('lifetime breakeven rent and utilization bring discounted cash flows to zero', () => {
+  for (const [projectRequiredReturn, equityRequiredReturn] of [[0, 0], [.12, .18], [.16, .25]]) {
+    const settings = {projectRequiredReturn, equityRequiredReturn};
+    const baseline = calculate(settings);
+    for (const [basis, column, rate] of [['project', 1, projectRequiredReturn], ['equity', 2, equityRequiredReturn]]) {
+      for (const driver of ['ratePerGPUHour', 'commercialUtilization']) {
+        const threshold = driver === 'ratePerGPUHour' ? baseline[basis].breakevenRent : baseline[basis].breakevenUtilization;
+        const result = calculate({...settings, [driver]: threshold});
+        const cash = stage => cashFlowSteps(result, stage).reduce((sum, row) => sum + (row[column] ?? 0), 0);
+        const npv = cash('investment') + Array.from({length: model.assumptions.term}, (_, index) =>
+          cash(index === model.assumptions.term - 1 ? 'exit' : 'operation') / (1 + rate) ** ((index + 1) / 12))
+          .reduce((sum, discountedCash) => sum + discountedCash, 0);
+        assert.ok(Math.abs(npv) < .00001, `${basis} ${driver} NPV: ${npv}`);
+      }
+    }
+  }
+  assert.equal(calculate({commercialUtilization: 0}).project.breakevenRent, null);
+  assert.equal(calculate({ratePerGPUHour: 0}).equity.breakevenUtilization, null);
 });
 
 test('waterfall totals reconcile at investment, during operations and at exit', () => {

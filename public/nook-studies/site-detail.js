@@ -18,6 +18,7 @@ function mountStudy() {
   const sliders = [
     ['connection', ' MW'], ['peak-shave', '%'], ['pue', 'ratio'], ['debt', '%'], ['interest', '%'],
     ['utilization', '%'], ['gpu-rate', '$'], ['residual', '%'],
+    ['project-return', '%'], ['equity-return', '%'],
   ];
   const chip = form.elements.namedItem('chip');
   let selectedPeriod = 0;
@@ -48,6 +49,8 @@ function mountStudy() {
     residual: assumptions.residualShare * 100,
     'gpu-rate': rackUnits[defaultChip].rent,
     pue: workbookModel.pueCases.Base,
+    'project-return': assumptions.projectRequiredReturn * 100,
+    'equity-return': assumptions.equityRequiredReturn * 100,
   };
   const pueButtons = [];
   $('pue-row').hidden = false;
@@ -119,6 +122,8 @@ function mountStudy() {
       loadMode: 'profile',
       peakShavePct: $('peak-shave').valueAsNumber,
       pue: $('pue').valueAsNumber,
+      projectRequiredReturn: $('project-return').valueAsNumber / 100,
+      equityRequiredReturn: $('equity-return').valueAsNumber / 100,
     };
   }
 
@@ -222,7 +227,7 @@ function mountStudy() {
     const notes = [];
     if (result?.equity.multipleIRRs) notes.push('The final debt repayment produces two possible equity IRRs. Shown is the one nearest the workbook’s monthly starting guess.');
     else if (result?.equity.investedCapital > 0 && result.equity.irr === null) notes.push('The modeled equity cash flows have no calculable IRR.');
-    if (result?.project.breakevenUtilization > 1 || result?.equity.breakevenUtilization > 1) notes.push('Cash breakeven above 100% utilization exceeds billable capacity.');
+    if (result?.project.breakevenUtilization > 1 || result?.equity.breakevenUtilization > 1) notes.push('Breakeven above 100% utilization means the selected GPU-hour rate cannot meet the required return at full capacity.');
     $('returns-note').textContent = notes.join(' ');
 
     const a = assumptions;
