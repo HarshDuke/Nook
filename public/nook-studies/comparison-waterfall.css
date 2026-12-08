@@ -21,7 +21,7 @@
 }
 
 .period-scroll{overflow-x:auto;padding:3px}
-#cash-flow-periods{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(72px,1fr);min-width:100%;width:max-content}
+.period-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(59px,1fr);min-width:100%;width:max-content}
 .period-button{border:0;background:transparent;border-radius:4px;cursor:pointer;padding:6px 0;text-align:center;font:inherit;color:inherit}
 .period-button:hover,.period-button[aria-pressed=true]{background:#e7ede0}
 .period-button[aria-pressed=true] .period-label{text-decoration:underline;text-underline-offset:4px;font-weight:700}
@@ -33,3 +33,9 @@
 .period-button[data-stage=exit] .period-bar{background:#616a98}
 .period-label,.period-amount{display:block;font-size:13px}.period-amount{font-variant-numeric:tabular-nums}
 #period-detail{margin:18px 0}
+
+.flow-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.flow-pair h3{font:650 16px system-ui,sans-serif;margin:8px 3px}
+.period-arrow{display:block;font-size:16px;color:#738273}
+.period-button[aria-pressed=true] .period-arrow{color:#163d2a;font-weight:750}
+@media(max-width:920px){.flow-pair{grid-template-columns:minmax(0,1fr)}}

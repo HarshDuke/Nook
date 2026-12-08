@@ -53,7 +53,9 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 .metric-unit{white-space:nowrap}
 .model-note,#status{color:var(--muted);font-size:13px;margin:10px 0}
 .model-note:empty,#status:empty{display:none}
-.model-assumptions summary{font-size:16px}
+.model-assumptions > summary,.study-controls > summary{font-size:19px}
+.study-controls:not([open]){padding-bottom:0}
+#summary-heading{font-size:clamp(39px,calc(5vw + 3px),65px)}
 .model-assumptions dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:0 0 12px;font-size:14px}
 .model-assumptions dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .energy-filters{display:flex;gap:8px 16px;flex-wrap:wrap;margin:8px 0 12px}
@@ -109,8 +111,10 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
   <details class="model-assumptions" id="cash-flow-waterfall" open hidden>
     <summary>Cash flow waterfall</summary>
     <div id="cash-flow-content">
-      <p class="model-note">Unlevered project cash flow · USD</p>
-      <div class="period-scroll"><div id="cash-flow-periods" role="group" aria-label="Select a cash flow period"></div></div>
+      <div class="flow-pair">
+        <section><h3 id="project-chart-title">Unlevered</h3><div class="period-scroll"><div class="period-grid" id="project-periods" role="group" aria-labelledby="project-chart-title"></div></div></section>
+        <section><h3 id="equity-chart-title">Levered</h3><div class="period-scroll"><div class="period-grid" id="equity-periods" role="group" aria-labelledby="equity-chart-title"></div></div></section>
+      </div>
       <section id="period-detail">
         <h3 id="period-heading"></h3>
         <p id="period-description" class="model-note"></p>
@@ -118,8 +122,8 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       </section>
     </div>
   </details>
-  <section class="study-controls" id="study-controls" aria-labelledby="control-heading" hidden>
-    <div class="tools"><h2 id="control-heading">Control panel</h2></div>
+  <details class="study-controls" id="study-controls" aria-labelledby="control-heading" hidden>
+    <summary id="control-heading">Control panel</summary>
     <form id="study-inputs">
       <div class="chip-input">
         <span id="chip-label">Chip model</span>
@@ -147,7 +151,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <label for="residual"><span id="residual-label">Residual value (% of server capex)</span><input id="residual" aria-labelledby="residual-label" type="range" min="0" max="100" step="1" value="10"><output id="residual-value" for="residual" aria-hidden="true">10%</output></label>
       <button type="reset" class="reset-controls">Reset to defaults</button>
     </form>
-  </section>
+  </details>
   <section id="study-details" aria-label="Study details" hidden>
     <details class="model-assumptions" id="campus-energy" hidden>
       <summary>Campus energy history</summary>

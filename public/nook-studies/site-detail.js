@@ -131,17 +131,19 @@ function mountStudy() {
     $('cash-flow-content').hidden = !result;
     if (!result) return;
     const periods = cashFlowPeriods(result, assumptions.term);
-    const totals = periods.map(({rows}) => rows.reduce((sum, row) => sum + (row[1] ?? 0), 0));
-    const max = Math.max(0, ...totals);
-    const range = max - Math.min(0, ...totals) || 1;
-    const chart = $('cash-flow-periods');
-    chart.style.setProperty('--zero', (max / range * 100) + '%');
+    const titles = ['Unlevered', 'Levered (' + $('debt').valueAsNumber + '% debt)'];
+    $('equity-chart-title').textContent = titles[1];
+    const charts = [$('project-periods'), $('equity-periods')];
+    const totals = [1, 2].map(column => periods.map(({rows}) =>
+      rows.reduce((sum, row) => sum + (row[column] ?? 0), 0)));
+    const max = Math.max(0, ...totals.flat());
+    const range = max - Math.min(0, ...totals.flat()) || 1;
     const compact = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1});
     function select(index) {
       selectedPeriod = index;
       const period = periods[index];
-      for (const [i, button] of Array.from(chart.children).entries()) {
-        button.setAttribute('aria-pressed', String(i === index));
+      for (const chart of charts) {
+        Array.from(chart.children).forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
       }
       $('period-heading').textContent = period.stage === 'operation' ? period.label + ' · Operations'
         : period.stage === 'investment' ? 'Initial investment' : 'Exit month';
@@ -151,25 +153,28 @@ function mountStudy() {
         : 'Month ' + assumptions.term + ' · Final operating cash flow, server sale and debt repayment.';
       $('period-waterfall').replaceChildren(comparisonWaterfall({
         accessibleLabel: $('period-heading').textContent + ' cash flow in US dollars', rows: period.rows,
-        titles: ['Unlevered project', 'Levered equity'],
+        titles,
       }));
     }
-    chart.replaceChildren(...periods.map((period, i) => {
-      const value = totals[i];
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'period-button';
-      button.dataset.stage = period.stage;
-      button.setAttribute('aria-controls', 'period-detail');
-      button.setAttribute('aria-label', period.label + ', ' + dollars.format(value));
-      button.style.setProperty('--top', (max - Math.max(value, 0)) / range * 100 + '%');
-      button.style.setProperty('--height', Math.abs(value) / range * 100 + '%');
-      button.innerHTML = '<span class="period-plot"><span class="period-bar"></span></span><span class="period-label"></span><span class="period-amount"></span>';
-      button.querySelector('.period-label').textContent = period.label;
-      button.querySelector('.period-amount').textContent = compact.format(value);
-      button.addEventListener('click', () => select(i));
-      return button;
-    }));
+    charts.forEach((chart, basis) => {
+      chart.style.setProperty('--zero', (max / range * 100) + '%');
+      chart.replaceChildren(...periods.map((period, i) => {
+        const value = totals[basis][i];
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'period-button';
+        button.dataset.stage = period.stage;
+        button.setAttribute('aria-controls', 'period-detail');
+        button.setAttribute('aria-label', titles[basis] + ', ' + period.label + ', ' + dollars.format(value));
+        button.style.setProperty('--top', (max - Math.max(value, 0)) / range * 100 + '%');
+        button.style.setProperty('--height', Math.abs(value) / range * 100 + '%');
+        button.innerHTML = '<span class="period-plot"><span class="period-bar"></span></span><span class="period-label"></span><span class="period-amount"></span><span aria-hidden="true" class="period-arrow">↓</span>';
+        button.querySelector('.period-label').textContent = period.label;
+        button.querySelector('.period-amount').textContent = compact.format(value);
+        button.addEventListener('click', () => select(i));
+        return button;
+      }));
+    });
     select(selectedPeriod);
   }
 
