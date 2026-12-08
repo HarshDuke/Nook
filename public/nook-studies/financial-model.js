@@ -55,7 +55,7 @@ function annualizedIRR(initial, monthly, final, term) {
   return {irr: Math.expm1(12 * Math.log1p(rate)), multipleIRRs: rates.length > 1};
 }
 
-function returns(initial, monthly, exit, cashCosts, fullGPUHours, rent, billableGPUHours, term) {
+function returns(initial, monthly, exit, {cashCosts, fullGPUHours, rent, billableGPUHours, term, requiredReturn}) {
   let cumulative = initial;
   let payback = null;
   for (let month = 1; month <= term && initial < 0; month++) {
@@ -65,20 +65,30 @@ function returns(initial, monthly, exit, cashCosts, fullGPUHours, rent, billable
       break;
     }
   }
+  const logMonthlyDiscount = Math.log1p(requiredReturn) / 12;
+  const exitDiscount = Math.exp(-term * logMonthlyDiscount);
+  const annuity = logMonthlyDiscount === 0 ? term
+    : -Math.expm1(-term * logMonthlyDiscount) / Math.expm1(logMonthlyDiscount);
+  const requiredRevenue = Math.max(0, cashCosts - (initial + exit * exitDiscount) / annuity);
   return {
     ...annualizedIRR(initial, monthly, monthly + exit, term),
     payback, investedCapital: -initial,
-    breakevenUtilization: fullGPUHours > 0 && rent > 0 ? cashCosts / (fullGPUHours * rent) : null,
-    breakevenRent: billableGPUHours > 0 ? cashCosts / billableGPUHours : null,
+    breakevenUtilization: fullGPUHours > 0 && rent > 0 ? requiredRevenue / (fullGPUHours * rent) : null,
+    breakevenRent: billableGPUHours > 0 ? requiredRevenue / billableGPUHours : null,
   };
 }
 
 export function studyFinancials({
   rackId, campus, interconnectionMW, maximumUsageMW, debtShare, interestRate,
-  commercialUtilization, ratePerGPUHour, residualShare,
+  commercialUtilization, ratePerGPUHour, residualShare, projectRequiredReturn, equityRequiredReturn,
   loadMode = 'manual', peakShavePct = 0, pue,
 }, model) {
   const a = model.assumptions;
+  projectRequiredReturn ??= a.projectRequiredReturn;
+  equityRequiredReturn ??= a.equityRequiredReturn;
+  if (![projectRequiredReturn, equityRequiredReturn].every(rate => Number.isFinite(rate) && rate >= 0 && rate <= 1)) {
+    throw new Error('Choose annual required returns from 0 to 100%.');
+  }
   const activePue = pue ?? a.pue;
   if (!Number.isFinite(activePue) || activePue < 1 || activePue > 2) {
     throw new Error('Choose a PUE between 1.00 and 2.00.');
@@ -131,6 +141,7 @@ export function studyFinancials({
   const cashCosts = monthlyElectricity + monthlyStaffing + monthlyBatteryOM;
   const monthly = monthlyRevenue - cashCosts;
   const residual = serverCapex * residualShare;
+  const breakevenBasis = {cashCosts, fullGPUHours, rent: ratePerGPUHour, billableGPUHours, term: a.term};
   return {
     rack, electricityRate, pue: activePue, headroomKW, itKW, rackKW, racks, gpus, capex, debt, interest,
     effectiveUsageMW, batteryPowerMW, batteryUsableMWh, annualBatteryLossesMWh,
@@ -143,8 +154,10 @@ export function studyFinancials({
     annualOperatingCosts: cashCosts * 12, yearlyProjectCashFlow: monthly * 12,
     monthlyDepreciation: serverCapex / a.depreciationMonths +
       (sized ? batteryCapex / a.batteryDepreciationMonths : 0),
-    project: returns(-capex, monthly, residual, cashCosts, fullGPUHours, ratePerGPUHour, billableGPUHours, a.term),
-    equity: returns(debt - capex, monthly - interest, residual - debt, cashCosts + interest, fullGPUHours, ratePerGPUHour, billableGPUHours, a.term),
+    project: returns(-capex, monthly, residual, {...breakevenBasis, requiredReturn: projectRequiredReturn}),
+    equity: returns(debt - capex, monthly - interest, residual - debt, {
+      ...breakevenBasis, cashCosts: cashCosts + interest, requiredReturn: equityRequiredReturn,
+    }),
   };
 }
 

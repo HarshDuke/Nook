@@ -25,7 +25,9 @@ export function validStudyWorkbookSettings(settings, model) {
     Object.hasOwn(model.racks, settings.rackId) &&
     Number.isInteger(settings.peakShavePct) &&
     Object.entries(studyInputRanges).every(([name, [min, max]]) =>
-      Number.isFinite(settings[name]) && settings[name] >= min && settings[name] <= max);
+      Number.isFinite(settings[name]) && settings[name] >= min && settings[name] <= max) &&
+    ['projectRequiredReturn', 'equityRequiredReturn'].every(key => settings[key] === undefined ||
+      (Number.isFinite(settings[key]) && settings[key] >= 0 && settings[key] <= 1));
 }
 
 const xmlText = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -37,9 +39,45 @@ function writeStudyCell(xml, ref, value, style) {
     let attributes = originalAttributes.replace(/ t="[^"]*"/, '').trimEnd();
     if (style) attributes = attributes.replace(/ s="[^"]*"/, '') + ' s="' + style + '"';
     if (value === null) return '<x:c' + attributes + '/>';
+    if (typeof value === 'object') return '<x:c' + attributes + '><x:f>' + xmlText(value.formula) + '</x:f></x:c>';
     const type = typeof value === 'number' ? 'n' : 'str';
     return '<x:c' + attributes + ' t="' + type + '"><x:v>' + xmlText(value) + '</x:v></x:c>';
   });
+}
+
+function lifetimeBreakevenSummary(summary) {
+  const labels = {
+    A28: 'Lifetime breakeven utilization',
+    D28: 'Utilization at selected rent for zero NPV over the project life.',
+    A29: 'Lifetime breakeven rent ($/GPU-hour)',
+    D29: 'Rent at selected utilization for zero NPV over the project life.',
+    A31: 'Annual required return',
+    D31: 'Edit the annual required returns on the Inputs tab.',
+    A33: 'Monthly discount rate',
+    A34: 'Present value of $1 per month',
+    A35: 'Monthly revenue required for breakeven',
+  };
+  for (const [cell, label] of Object.entries(labels)) summary = writeStudyCell(summary, cell, label, '242');
+  const months = 'ROUND(Inputs!$B$48*12,0)';
+  const invalidTerm = 'OR(Inputs!$B$48*12<1,Inputs!$B$48*12>60,ABS(Inputs!$B$48*12-' + months + ')>0.000001)';
+  for (const [column, inputRow, initial, costs, exit] of [
+    ['B', 64, 'Financials!C43', 'H8+H9+H11', 'SUM(Financials!D47:BK47)'],
+    ['C', 65, 'Financials!C48', 'H8+H9+H11+Financials!D55', 'SUM(Financials!D47:BK47)-SUM(Financials!D45:BK45)'],
+  ]) {
+    const monthlyRate = column + '33';
+    const annuity = column + '34';
+    const requiredRevenue = column + '35';
+    const formulas = [
+      [31, 'Inputs!B' + inputRow, '264'],
+      [33, '(1+' + column + '31)^(1/12)-1', '264'],
+      [34, 'PV(' + monthlyRate + ',' + months + ',-1)', '251'],
+      [35, 'MAX(0,' + costs + '-(' + initial + '+(' + exit + ')/(1+' + monthlyRate + ')^' + months + ')/' + annuity + ')', '254'],
+      [28, 'IFERROR(IF(' + invalidTerm + ',"n.a.",' + requiredRevenue + '/(E11*Inputs!B44*720*B11)),"n.a.")', '264'],
+      [29, 'IFERROR(IF(' + invalidTerm + ',"n.a.",' + requiredRevenue + '/(E12*Inputs!B44*720*Inputs!B43)),"n.a.")', '276'],
+    ];
+    for (const [row, formula, style] of formulas) summary = writeStudyCell(summary, column + row, {formula}, style);
+  }
+  return summary;
 }
 
 export function createStudyWorkbook(bytes, settings, model) {
@@ -87,7 +125,16 @@ export function createStudyWorkbook(bytes, settings, model) {
       write(part, xml.replace(pueLookup, 'Inputs!$B$63'));
     }
   }
-  write(inputPart, inputs);
+  const requiredReturns = [
+    [64, 'Unlevered project required return', settings.projectRequiredReturn ?? model.assumptions.projectRequiredReturn],
+    [65, 'Levered equity required return', settings.equityRequiredReturn ?? model.assumptions.equityRequiredReturn],
+  ];
+  const returnRows = requiredReturns.map(([row, label, value]) =>
+    '<x:row r="' + row + '"><x:c r="A' + row + '" s="242" t="str"><x:v>' + label + '</x:v></x:c>' +
+    '<x:c r="B' + row + '" s="246" t="n"><x:v>' + value + '</x:v></x:c></x:row>').join('');
+  write(inputPart, inputs.replace('</x:sheetData>', returnRows + '</x:sheetData>'));
+  const summaryPart = worksheet(1);
+  write(summaryPart, lifetimeBreakevenSummary(read(summaryPart)));
 
   // Excel recalculates the saved formulas on open, with the template's existing iterative settings.
   for (const part of Object.keys(archive).filter(name => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))) {
