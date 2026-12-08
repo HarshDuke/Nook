@@ -59,6 +59,8 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 #summary-heading{font-size:clamp(39px,calc(5vw + 3px),65px)}
 .model-assumptions dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:0 0 12px;font-size:14px}
 .model-assumptions dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.economics details{margin-inline-start:clamp(8px,2vw,24px)}
+.economics details summary{font-size:16px}.economics details dl{padding-inline-start:8px}.economics .line{padding-block:14px}
 .energy-filters{display:flex;gap:8px 16px;flex-wrap:wrap;margin:8px 0 12px}
 .energy-filters label{display:grid;gap:3px;font-size:13px;font-weight:600}
 .energy-filters label[hidden]{display:none}
@@ -126,7 +128,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
     </div>
   </details>
   <details class="study-controls" id="study-controls" aria-labelledby="control-heading" hidden>
-    <summary id="control-heading">Control panel</summary>
+    <summary id="control-heading">Adjust scenario</summary>
     <form id="study-inputs">
       <div class="chip-input">
         <span id="chip-label">Chip model</span>
@@ -182,9 +184,14 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <dl id="assumptions"></dl>
       <p class="model-note">Cash breakeven covers recurring electricity and staffing costs, plus interest for equity. Principal repayment and residual proceeds are included in returns at exit. Taxes, working capital, and financing fees are excluded.</p>
     </details>
-    <details class="model-assumptions">
-      <summary>Operating detail</summary>
-      <dl id="operating-detail"></dl>
+    <details class="model-assumptions economics">
+      <summary>Project economics</summary>
+      <details><summary>Upfront CapEx<output id="investment-total"></output></summary><dl id="investment-rows"></dl></details>
+      <details><summary>Annual revenue<output id="revenue-total"></output></summary><dl id="revenue-rows"></dl></details>
+      <details><summary>Annual operating costs<output id="opex-total"></output></summary><details><summary>Electricity<output id="electricity-total"></output></summary><dl id="electricity-rows"></dl></details>
+<details><summary>Staffing<output id="staffing-total"></output></summary><dl id="staffing-rows"></dl></details>
+<details><summary>Battery maintenance<output id="maintenance-total"></output></summary><dl id="maintenance-rows"></dl></details></details>
+      <p class="line"><strong>Yearly project cash flow</strong><strong id="economics-cash-flow"></strong></p>
     </details>
   </section>
   <footer class="study-download" id="study-download" hidden>

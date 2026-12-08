@@ -232,28 +232,54 @@ function mountStudy() {
       ['Power usage effectiveness (PUE)', format(result?.pue, ratio), 'Total facility power divided by IT power. At a PUE of 1.40, delivering 1 MW to IT requires 1.40 MW at the facility.'],
       ['Off-rack networking and management', percent.format(a.offRackShare), 'Share of IT power reserved for networking and management equipment outside the compute racks.'],
       ['Electricity price', result ? numbers.format(result.electricityRate * 100) + ' ¢/kWh' : '—', 'Modeled electricity price for this campus, applied to facility energy and battery losses.'],
-      ['Rental benchmark per GPU-hour', format(result?.rack.rent, price), 'Reference hourly rental price for one GPU of the selected type. The rate in the control panel sets modeled revenue.'],
+      ['Rental benchmark per GPU-hour', format(result?.rack.rent, price), 'Reference hourly rental price for one GPU of the selected type. Adjust scenario sets the hourly rate used for revenue.'],
       ['Rack capex reference', format(result?.rack.price, dollars), 'Estimated upfront purchase price of one complete server rack of the selected type.'],
       ['Battery round-trip efficiency', format(a.batteryEfficiency, percent), 'Share of charging energy recovered when the battery discharges.'],
       ['Project term', a.term / 12 + ' years', 'Length of the modeled cash flows used to calculate returns and payback.'],
       ['Debt structure', 'Interest-only, repaid at exit', 'The model pays interest monthly and repays the outstanding loan principal at the end of the project.'],
     ]);
-    detailList('operating-detail', [
-      ['Server capex', format(result?.serverCapex, dollars)],
-      ['Facility CapEx', format(result?.retrofitCapex, dollars)],
-      ['Battery capex', format(result?.batteryCapex, dollars)],
-      ['IT load before off-rack networking', result ? numbers.format(result.itKW / 1000) + ' MW' : '—'],
-      ['Compute power used for rack sizing', result ? numbers.format(result.rackKW / 1000) + ' MW' : '—'],
-      ['Modeled power per rack', result ? numbers.format(result.rack.powerKW) + ' kW' : '—'],
-      ['Billable GPU-hours per month', format(result?.billableGPUHours, numbers)],
-      ['Monthly rental revenue', format(result?.monthlyRevenue, dollars)],
-      ['Monthly electricity expense', format(result?.monthlyElectricity, dollars)],
-      ['Monthly staffing expense', format(result?.monthlyStaffing, dollars)],
-      ['Monthly fixed battery O&M', format(result?.monthlyBatteryOM, dollars)],
-      ['Battery losses per year', result ? numbers.format(result.annualBatteryLossesMWh) + ' MWh' : '—'],
-      ['Monthly interest expense', format(result?.interest, dollars)],
-      ['Monthly depreciation', format(result?.monthlyDepreciation, dollars)],
-      ['Server residual proceeds at exit', format(result?.residual, dollars)],
+    const r = result;
+    const quantity = (value, unit) => Number.isFinite(value) ? numbers.format(value) + unit : '—';
+    const money = value => format(value, dollars);
+    for (const [id, value] of [
+      ['investment-total', r?.capex], ['revenue-total', r?.monthlyRevenue * 12],
+      ['opex-total', r?.annualOperatingCosts], ['electricity-total', r?.monthlyElectricity * 12],
+      ['staffing-total', r?.monthlyStaffing * 12], ['maintenance-total', r?.monthlyBatteryOM * 12],
+      ['economics-cash-flow', r?.yearlyProjectCashFlow],
+    ]) $(id).textContent = money(value);
+
+    detailList('investment-rows', [
+      ['Server racks', money(r?.serverCapex)],
+      ['Rack count × price per rack', r ? r.racks + ' × ' + money(r.rack.price) : '—'],
+      ['Server depreciation per year', money(r?.serverCapex * 12 / a.depreciationMonths)],
+      ['Facility CapEx', money(r?.retrofitCapex)],
+      ['Design IT capacity × cost per MW', r ? quantity(r.designITMW, ' MW') + ' × ' + money(a.facilityCostPerITMW) : '—'],
+      ['Battery CapEx', money(r?.batteryCapex)],
+      ['Battery power × cost per kW', r ? quantity(r.batteryPowerMW * 1000, ' kW') + ' × ' + money(a.batteryPowerCost) : '—'],
+      ['Usable storage × cost per kWh', r ? quantity(r.batteryUsableMWh * 1000, ' kWh') + ' × ' + money(a.batteryEnergyCost) : '—'],
+      ['Battery depreciation per year', money(r?.batteryCapex * 12 / a.batteryDepreciationMonths)],
+    ]);
+    detailList('revenue-rows', [
+      ['Installed GPUs', format(r?.gpus, numbers)],
+      ['Available GPU-hours per year', format(r?.fullGPUHours * 12, numbers)],
+      ['Commercial utilization', format(r?.commercialUtilization, percent)],
+      ['Billable GPU-hours per year', format(r?.billableGPUHours * 12, numbers)],
+      ['Rental rate per billable GPU-hour', format(r?.ratePerGPUHour, price)],
+    ]);
+    detailList('electricity-rows', [
+      ['Facility consumption per year', quantity(r?.headroomKW * a.hoursPerMonth * 12, ' kWh')],
+      ['Battery charging losses per year', quantity(r?.annualBatteryLossesMWh * 1000, ' kWh')],
+      ['Total electricity purchased per year', quantity(r?.annualElectricityKWh, ' kWh')],
+      ['Site electricity rate', quantity(r?.electricityRate * 100, ' ¢/kWh')],
+    ]);
+    detailList('staffing-rows', [
+      ['IT capacity', quantity(r?.itKW / 1000, ' MW')],
+      ['Staff per MW of IT capacity', format(a.staffPerITMW, numbers)],
+      ['Annual cost per employee', money(a.salary)],
+    ]);
+    detailList('maintenance-rows', [
+      ['Battery CapEx', money(r?.batteryCapex)],
+      ['Annual maintenance share', format(a.batteryOM, percent)],
     ]);
   }
 
