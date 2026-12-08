@@ -450,15 +450,15 @@ function compute(panel) {
   panel.append(document.querySelector("#compute-guide").content.cloneNode(true));
 }
 
-function siteHeading(panel,name,preview) {
+function siteHeading(panel,name,preview,onSubmitted) {
   const header=el("div",null,"site-heading");
-  const trigger=button("Add sites",()=>openSiteForm(panel,preview));
+  const trigger=button(onSubmitted ? "Add site" : "Add sites",()=>openSiteForm(panel,preview,onSubmitted));
   trigger.setAttribute("aria-haspopup","dialog");
   const title = name === "Sky Harbour sample" ? "Sky Harbour - Sample Sites" : name + " sites";
   header.append(el("h1",title),trigger);
   return header;
 }
-function openSiteForm(panel,preview) {
+function openSiteForm(panel,preview,onSubmitted) {
   const dialog=el("dialog",null,"user-dialog site-dialog");
   dialog.setAttribute("aria-label","Add site");
   const body=el("div",null,"panel");
@@ -467,10 +467,14 @@ function openSiteForm(panel,preview) {
   header.append(el("h2","Add site"),close);
   const fields=el("form");
   const controls=el("fieldset");
-  for(const [key,label,multiline,limit] of [
+  const inputs = onSubmitted ? [
+    ["site","Site name",false,300],["address","Address",false,300],
+    ["notes","Anything else Nook should know? (optional)",true,1200]
+  ] : [
     ["site","Site name",false,300],["description","Site description",true,1200],
     ["address","Location / address",false,300],["notes","Anything else we should know? (optional)",true,1200]
-  ]) {
+  ];
+  for(const [key,label,multiline,limit] of inputs) {
     const wrap=el("label",label);
     const input=el(multiline?"textarea":"input");
     input.name=key; input.required=key!=="notes"; input.maxLength=limit;
@@ -486,18 +490,22 @@ function openSiteForm(panel,preview) {
   fields.onsubmit=async event=>{
     event.preventDefault();
     if(controls.disabled)return;
-    const values=Object.fromEntries(new FormData(fields));
+    const values=Object.fromEntries([...new FormData(fields)].map(([key,value])=>[key,value.trim()]));
     for(const input of controls.querySelectorAll("[required]")){
       if(!input.value.trim()){input.value="";input.reportValidity();return}
     }
     controls.disabled=true; close.disabled=true; submit.textContent="Submitting…";
     try {
-      if(!preview) await api("submit",{...values,requestId});
+      if(!preview) {
+        await api("submit",{...values,requestId});
+        onSubmitted?.(values);
+      }
       const done=el("div",null,"site-success");
       done.setAttribute("role","status");
       const tick=el("span","✓");tick.setAttribute("aria-hidden","true");
+      const confirmation=onSubmitted ? "The Nook team will get in touch for more details shortly." : "The Nook team will reach out to you soon.";
       done.append(tick,el("h2",preview?"Submission preview":"Site submitted"),
-        el("p",preview?"In the customer portal, the Nook team will reach out after submission.":"The Nook team will reach out to you soon."));
+        el("p",preview?"In the customer portal, the Nook team will reach out after submission.":confirmation));
       const finish=button("Done",()=>dialog.close());
       body.replaceChildren(done,finish); finish.focus();
     }catch(error){
@@ -506,56 +514,76 @@ function openSiteForm(panel,preview) {
   };
   dialog.showModal();
 }
-function showSkyCampus(panel,page,name,preview) {
+function showSkyStudy(panel) {
   const options=Array.from(document.querySelector("#sky-campuses").content.querySelectorAll("option"));
   const url=new URL(location.href);
   const selected=options.find(o=>o.value===url.searchParams.get("campus")) || options[0];
-  if(page==="Studies"){
-    panel.classList.add("study-panel");
-    const frame=el("iframe");
-    frame.title="Sky Harbour campus study";
-    frame.src="/site-files/study.html?campus="+encodeURIComponent(selected.value);
-    panel.append(frame);
-    return;
-  }
-  const picker=el("div",null,"campus-picker");
-  const detail=el("div",null,"campus-detail");
-  function select(option){
-    const code=option.value;
-    url.searchParams.set("campus",code);
-    history.replaceState(null,"",url);
-    for(const item of picker.children) item.setAttribute("aria-pressed",String(item.dataset.code===code));
-    const photo=el("img");
-    photo.src="/nook-studies/campuses/"+code+".jpg";
-    photo.alt="Image from Sky Harbour’s "+option.textContent+" campus page";
-    const actions=el("div",null,"campus-actions");
-    const study=el("a","View Study →");
-    const destination=new URL(url);
-    destination.hash="studies";
-    study.href=destination.href;
-    actions.append(el("span","Status: In study"),study);
-    const address=el("address",null,"campus-address");
-    address.append(el("strong","Address"),el("div",option.dataset.street),el("div",option.dataset.city));
-    detail.replaceChildren(photo,actions,address);
-  }
-  for(const option of options){
-    const item=button(option.textContent,()=>select(option));
-    item.dataset.code=option.value;
-    picker.append(item);
-  }
-  panel.append(siteHeading(panel,name,preview),picker,detail);
-  select(selected);
+  panel.classList.add("study-panel");
+  const frame=el("iframe");
+  frame.title="Sky Harbour campus study";
+  frame.src="/site-files/study.html?campus="+encodeURIComponent(selected.value);
+  panel.append(frame);
 }
-async function company(p, name, page, previewRows) {
-  if (studySource(name) === "Sky Harbour") {
-    const reports=previewRows ?? await api("sites");
-    const shared=["Sugar Land Regional Airport","Nashville International Airport"].every(site=>reports.some(r=>r.site===site));
-    if (!shared) {
-      if(page==="Sites") p.append(siteHeading(p,name,Array.isArray(previewRows)));
-      p.append(el("p","The portfolio study has not been shared."));
+function showSkySites(panel,name,preview,shared,requests) {
+  const wrapper=el("div",null,"site-list");
+  const sites=el("table");
+  sites.setAttribute("aria-label","Sky Harbour sites");
+  const header=el("tr");
+  for(const label of ["Site Name","Address","Status","Study"]) {
+    const cell=el("th",label);
+    cell.scope="col";
+    header.append(cell);
+  }
+  sites.append(el("thead"),el("tbody"));
+  sites.tHead.append(header);
+  const addRow=({site,address,campus})=>{
+    const row=el("tr");
+    const title=el("th",site);
+    title.scope="row";
+    const action=el("td");
+    const study=el(campus ? "a" : "button","View study","site-study-link");
+    study.setAttribute("aria-label","View study for "+site);
+    if(campus) {
+      const url=new URL(location.href);
+      url.searchParams.set("campus",campus);
+      url.hash="studies";
+      study.href=url.href;
     } else {
-      showSkyCampus(p,page,name,Array.isArray(previewRows));
+      study.type="button";
+      study.disabled=true;
     }
+    action.append(study);
+    row.append(title,el("td",address),el("td",campus ? "Study complete" : "Study requested"),action);
+    return row;
+  };
+  if(shared) {
+    for(const option of document.querySelector("#sky-campuses").content.querySelectorAll("option")) {
+      sites.tBodies[0].append(addRow({site:option.textContent,address:[option.dataset.street,option.dataset.city].join(", "),campus:option.value}));
+    }
+  }
+  for(const request of requests) sites.tBodies[0].append(addRow(request));
+  wrapper.append(sites);
+  const empty=el("p","No sites yet.");
+  empty.hidden=Boolean(sites.tBodies[0].rows.length);
+  wrapper.hidden=!empty.hidden;
+  const onSubmitted=values=>{
+    sites.tBodies[0].append(addRow(values));
+    empty.hidden=true;
+    wrapper.hidden=false;
+  };
+  panel.append(siteHeading(panel,name,preview,onSubmitted),wrapper,empty);
+}
+async function company(p, name, page, previewRows, previewSubmissions) {
+  if (studySource(name) === "Sky Harbour") {
+    const preview=Array.isArray(previewRows);
+    const [reports,submissions]=await Promise.all([
+      previewRows ?? api("sites"),
+      page==="Sites" ? (preview ? previewSubmissions ?? [] : api("mine")) : [],
+    ]);
+    const shared=["Sugar Land Regional Airport","Nashville International Airport"].every(site=>reports.some(r=>r.site===site));
+    if(page==="Sites") showSkySites(p,name,preview,shared,submissions.filter(row=>row.requestId));
+    else if(shared) showSkyStudy(p);
+    else p.append(el("p","The portfolio study has not been shared."));
     return;
   }
   p.append(page === "Sites" ? siteHeading(p,name,Array.isArray(previewRows)) : el("h1","Site studies"));
@@ -1013,12 +1041,14 @@ function viewerHome({company:org, member, previewRows, submissions, identity}) {
     group.setAttribute("aria-label",orgLabel + " workspace");
     group.append(el("strong",orgLabel));
     nav.append(group);
-    for (const label of ["Sites","Studies"]) tabs.push({key:label.toLowerCase(),label,nav:group,show:p=>company(p,org,label,previewRows)});
+    const pages = studySource(org) === "Sky Harbour" ? ["Studies","Sites"] : ["Sites","Studies"];
+    for (const label of pages) tabs.push({key:label.toLowerCase(),label,nav:group,show:p=>company(p,org,label,previewRows,submissions)});
   }
   const key = location.hash.slice(1);
   const legacy = {"for-site-owners":"site-owners","assess-your-site":"site-owners","need-compute":"want-compute"};
   const orgHash = org && org.toLowerCase().replace(/[^a-z0-9]+/g,"-");
-  const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : "what-is-nook");
+  const defaultPage = org && studySource(org) === "Sky Harbour" ? "studies" : "what-is-nook";
+  const initial = tabs.some(t=>t.key===key) ? key : legacy[key] || (orgHash && key===orgHash ? "studies" : defaultPage);
   links = navigate(tabs,initial,tab=>{if(member && !preview) api("view",{page:tab.label}).catch(()=>{});});
   const home = links.get("what-is-nook");
   const logo = header.querySelector(".portal-brand");

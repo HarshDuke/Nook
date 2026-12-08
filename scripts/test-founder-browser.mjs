@@ -22,6 +22,8 @@ try {
     page.on('pageerror',e=>errors.push(e.message));
     const fixture=structuredClone(sample);
     let authenticated=true;
+    let customerCompany;
+    const siteRequests=[];
     const ops=[];
     await page.route('**/*',async route=>{
       const req=route.request();
@@ -42,9 +44,19 @@ try {
           return route.fulfill({json:{reference:'KXQHMR'}});
         }
         const payload=req.postDataJSON();
+        if(op==='sites') return route.fulfill({json:['Sugar Land Regional Airport','Nashville International Airport'].map(site=>({site}))});
+        if(op==='mine') return route.fulfill({json:siteRequests});
+        if(op==='submit') {
+          assert.equal(payload.site,'Test site');
+          assert.equal(payload.address,'100 Test Road');
+          assert.equal(payload.notes,'Test intake note');
+          assert.ok(payload.requestId);
+          siteRequests.push(payload);
+          return route.fulfill({json:true});
+        }
         if (op==='saveAccount') Object.assign(fixture.companyProfiles.find(p=>p.name===payload.name),{status:payload.status,accountType:payload.accountType});
         if (op==='saveUser') fixture.people[0].company=payload.company;
-        const data={issueCode:{code:"test-code-"+ops.filter(x=>x==="issueCode").length},saveAccount:true,saveUser:true,me:authenticated?{admin:url.origin===internal,name:'Sample owner',email:'owner@example.org',status:'approved',linked:true,accountType:'Site'}:null,dashboard:fixture,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
+        const data={issueCode:{code:"test-code-"+ops.filter(x=>x==="issueCode").length},saveAccount:true,saveUser:true,me:authenticated?{admin:url.origin===internal,name:'Sample owner',email:'owner@example.org',status:'approved',linked:true,accountType:'Site',company:customerCompany}:null,dashboard:fixture,activityPage:{page:[],isDone:true},preview:{member:true,company:'Sky Harbour',reports:sample.reports,submissions:[]}}[op];
         return route.fulfill({status:data?200:403,contentType:'application/json',body:JSON.stringify(data||{})});
       }
       const res=await worker.fetch(new Request(url),env);
@@ -168,6 +180,32 @@ try {
     await page.getByText('Reference KXQHMR',{exact:true}).waitFor();
     await page.goto(internal+'/portal');
     await page.getByRole('button',{name:'Continue with Google'}).waitFor();
+    authenticated=true;
+    customerCompany='Sky Harbour sample';
+    await page.goto(app+'/portal');
+    const workspace=page.getByRole('group',{name:'Sky Harbour - Sample workspace'});
+    const studies=workspace.getByRole('link',{name:'Studies'});
+    await page.locator('iframe[title="Sky Harbour campus study"]').waitFor();
+    assert.deepEqual(await workspace.getByRole('link').allTextContents(),['Studies','Sites']);
+    assert.equal(await studies.getAttribute('aria-current'),'page');
+    await workspace.getByRole('link',{name:'Sites',exact:true}).click();
+    const sites=page.getByRole('table',{name:'Sky Harbour sites'});
+    const complete=sites.getByRole('row',{name:/Nashville International Airport/});
+    await complete.getByText('Study complete',{exact:true}).waitFor();
+    assert.match(await complete.getByRole('link').getAttribute('href'),/campus=BNA#studies$/);
+    await page.getByRole('button',{name:'Add site',exact:true}).click();
+    const add=page.getByRole('dialog',{name:'Add site',exact:true});
+    await add.getByLabel('Site name',{exact:true}).fill('Test site');
+    await add.getByLabel('Address',{exact:true}).fill('100 Test Road');
+    await add.getByLabel('Anything else Nook should know? (optional)',{exact:true}).fill('Test intake note');
+    await add.getByRole('button',{name:'Add site',exact:true}).click();
+    await add.getByText('The Nook team will get in touch for more details shortly.',{exact:true}).waitFor();
+    await add.getByRole('button',{name:'Done',exact:true}).click();
+    const requested=sites.getByRole('row',{name:/Test site/});
+    await requested.getByText('Study requested',{exact:true}).waitFor();
+    await page.reload();
+    await requested.getByText('100 Test Road',{exact:true}).waitFor();
+    assert.ok(await requested.getByRole('button',{name:/View study/}).isDisabled());
     assert.deepEqual(errors,[]);
     await page.close();
   }

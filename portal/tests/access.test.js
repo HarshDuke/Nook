@@ -3,6 +3,25 @@ import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import schema from "../convex/schema.js";
 
+test("Sky Harbour site requests persist after sign-out and a new sign-in", async () => {
+  const db = convexTest(schema, {...import.meta.glob("../convex/*.js"), "../convex/_generated/server.js": () => import("convex/server")});
+  const call = (name,args) => db.mutation(makeFunctionReference("store:" + name),args);
+  const email = "sample-owner@example.org";
+  const google = fresh => call("google",{email,subject:email,name:"Sample owner",intent:"signin",prior:"",fresh});
+  const op = (digest,op,input={}) => call("portal",{digest,op,input});
+  await db.run(ctx => ctx.db.insert("people",{email,name:"Sample owner",role:"viewer",status:"approved",company:"Sky Harbour sample",epoch:1,logins:0}));
+  await google("first");
+  const request = {site:"Test site",address:"100 Test Road",notes:"Test intake note",requestId:crypto.randomUUID()};
+  expect(await op("first","submit",request)).toBe(true);
+  expect(await op("first","submit",request)).toBe(true);
+  await op("first","logout");
+  await expect(op("first","mine")).rejects.toThrow();
+  await google("second");
+  const saved = await op("second","mine");
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject(request);
+});
+
 test("invite, identity link, company access, approval, audit and revocation", async () => {
   const modules = {
     ...import.meta.glob("../convex/*.js"),
