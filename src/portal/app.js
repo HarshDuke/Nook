@@ -454,7 +454,8 @@ function siteHeading(panel,name,preview) {
   const header=el("div",null,"site-heading");
   const trigger=button("Add sites",()=>openSiteForm(panel,preview));
   trigger.setAttribute("aria-haspopup","dialog");
-  header.append(el("h1",name+" sites"),trigger);
+  const title = name === "Sky Harbour sample" ? "Sky Harbour - Sample Sites" : name + " sites";
+  header.append(el("h1",title),trigger);
   return header;
 }
 function openSiteForm(panel,preview) {
