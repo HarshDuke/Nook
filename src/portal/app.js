@@ -1009,7 +1009,7 @@ function viewerHome({company:org, member, previewRows, submissions, identity}) {
   if (org) {
     const group = el("span",null,"sage-group");
     group.setAttribute("role","group");
-    const orgLabel = org === "Sky Harbour sample" ? "Sky Harbour" : org;
+    const orgLabel = org === "Sky Harbour sample" ? "Sky Harbour - Sample" : org;
     group.setAttribute("aria-label",orgLabel + " workspace");
     group.append(el("strong",orgLabel));
     nav.append(group);
