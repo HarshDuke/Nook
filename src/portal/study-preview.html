@@ -62,7 +62,11 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 .model-assumptions dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .economics details{margin-inline-start:clamp(8px,2vw,24px)}
 .economics details summary>output{order:1}
-.economics details summary{font-size:16px}.economics details dl{padding-inline-start:8px}.economics .line{padding-block:14px}
+.economics details summary{font-size:16px}
+.economics details dl{padding-inline-start:8px;grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.economics dd{overflow-wrap:anywhere}
+.economics .calculation-component{font-style:italic;color:var(--muted)}
+.economics dt.calculation-component{padding-inline-start:clamp(10px,2vw,22px)}
 .energy-filters{display:flex;gap:8px 16px;flex-wrap:wrap;margin:8px 0 12px}
 .energy-filters label{display:grid;gap:3px;font-size:13px;font-weight:600}
 .energy-filters label[hidden]{display:none}
@@ -190,10 +194,17 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <summary>Project economics</summary>
       <details><summary>Upfront CapEx<output id="investment-total"></output></summary><dl id="investment-rows"></dl></details>
       <details><summary>Annual revenue<output id="revenue-total"></output></summary><dl id="revenue-rows"></dl></details>
-      <details><summary>Annual operating costs<output id="opex-total"></output></summary><details><summary>Electricity<output id="electricity-total"></output></summary><dl id="electricity-rows"></dl></details>
-<details><summary>Staffing<output id="staffing-total"></output></summary><dl id="staffing-rows"></dl></details>
-<details><summary>Battery maintenance<output id="maintenance-total"></output></summary><dl id="maintenance-rows"></dl></details></details>
-      <p class="line"><strong>Yearly project cash flow</strong><strong id="economics-cash-flow"></strong></p>
+      <details>
+        <summary>Annual operating costs<output id="opex-total"></output></summary>
+        <details><summary>Electricity<output id="electricity-total"></output></summary><dl id="electricity-rows"></dl></details>
+        <details><summary>Staffing<output id="staffing-total"></output></summary><dl id="staffing-rows"></dl></details>
+        <details><summary>Battery maintenance<output id="maintenance-total"></output></summary><dl id="maintenance-rows"></dl></details>
+        <details>
+          <summary>Depreciation<output id="depreciation-total"></output></summary>
+          <dl id="depreciation-rows"></dl>
+          <p class="model-note">Depreciation is a non-cash operating cost. The cash-flow figures exclude it.</p>
+        </details>
+      </details>
     </details>
     <details class="model-assumptions">
       <summary>Model assumptions</summary>
