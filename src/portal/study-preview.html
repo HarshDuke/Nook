@@ -43,7 +43,8 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 .investment span{display:block;font-weight:600;font-size:14px}
 .investment strong{display:block;font:400 clamp(30px,5vw,44px)/1.2 Georgia,serif}
 .investment p{margin:0;color:var(--muted);font-size:14px}
-.return-table{width:100%;border-collapse:collapse;margin-top:14px;table-layout:fixed;font-variant-numeric:tabular-nums}
+.returns-panel{background:#eef5e7;border-radius:10px;margin-top:14px;padding:3px clamp(10px,2vw,18px) 8px}
+.return-table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
 .return-table th,.return-table td{padding:11px 8px;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere}
 .return-table th:first-child{text-align:left;padding-inline-start:0;width:42%}
 .return-table th:last-child,.return-table td:last-child{padding-inline-end:0}
@@ -97,6 +98,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <div><span>Payback period</span><strong id="headline-payback">—</strong></div>
       <p id="deployment"></p>
     </div>
+    <div class="returns-panel">
     <table class="return-table" aria-label="Project and equity returns">
       <thead><tr><td></td><th scope="col">Unlevered project</th><th scope="col">Levered equity</th></tr></thead>
       <tbody>
@@ -107,8 +109,9 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       </tbody>
     </table>
     <p id="returns-note" class="model-note"></p>
+    </div>
   </section>
-  <details class="model-assumptions" id="cash-flow-waterfall" open hidden>
+  <details class="model-assumptions" id="cash-flow-waterfall" hidden>
     <summary>Cash flow waterfall</summary>
     <div id="cash-flow-content">
       <div class="flow-pair">
