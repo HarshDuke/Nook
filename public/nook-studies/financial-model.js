@@ -138,6 +138,7 @@ export function studyFinancials({
         : sized ? 'Profile / sized battery' : 'Profile / no battery',
     designITMW, serverCapex, retrofitCapex, batteryCapex, monthlyBatteryOM,
     billableGPUHours, monthlyRevenue, monthlyElectricity, monthlyStaffing, residual,
+    yearlyProjectCashFlow: monthly * 12,
     monthlyDepreciation: serverCapex / a.depreciationMonths +
       (sized ? batteryCapex / a.batteryDepreciationMonths : 0),
     project: returns(-capex, monthly, residual, cashCosts, fullGPUHours, ratePerGPUHour, billableGPUHours, a.term),
@@ -150,7 +151,7 @@ export function cashFlowSteps(result, period) {
   if (period === 'investment') {
     return [
       ['Server capex', -result.serverCapex, -result.serverCapex],
-      ['Retrofit capex', -result.retrofitCapex, -result.retrofitCapex],
+      ['Facility CapEx', -result.retrofitCapex, -result.retrofitCapex],
       ['Battery capex', -result.batteryCapex, -result.batteryCapex],
       ['Debt funding', null, result.debt],
     ];

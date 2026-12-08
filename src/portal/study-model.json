@@ -33,11 +33,6 @@
       "price": 1762480
     }
   },
-  "retrofitCases": {
-    "Reuse with hookups": 0.1,
-    "Targeted upgrades": 0.3,
-    "Major upgrades": 0.65
-  },
   "pueCases": {
     "Efficient": 1.1,
     "Base": 1.4,
@@ -46,7 +41,6 @@
   "defaults": {
     "rackId": "b200",
     "interconnectionMW": 10,
-    "retrofitCase": "Targeted upgrades",
     "peakShavePct": 0,
     "debtShare": 0.5,
     "interestRate": 0.08

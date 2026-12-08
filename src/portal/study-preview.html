@@ -26,10 +26,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 .study-controls input[type=range]{width:100%;min-width:0;height:44px;padding:0;margin:0;border:0;background:transparent;accent-color:#37654f;cursor:pointer}
 .study-controls output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .study-controls [hidden]{display:none}
-.retrofit-options{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,34rem)}
-.retrofit-options .chip-choice span{align-content:center;font-size:13px}
-.retrofit-options small{font-weight:400;color:inherit}
-.retrofit-explainer{grid-column:2 / -1;margin:0}
+.pue-description{grid-column:2 / -1;margin:0}
 .pue-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,3fr) 4.75rem;align-items:start;gap:0 16px;font-size:14px;font-weight:600}
 .study-controls form .pue-row label{display:block;padding-top:12px;min-height:0}
 .pue-row output{padding-top:12px}
@@ -76,52 +73,26 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 .study-download button:disabled{opacity:.6;cursor:wait}
 .study-download p{margin:5px 0 0;font-size:13px;color:var(--muted)}
 .study-download p:empty{display:none}
-@media(max-width:540px){.study-controls form label,.pue-row{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.study-controls input[type=range]{grid-row:2;grid-column:1/-1}.study-controls output{grid-row:1;grid-column:2}.chip-input{grid-template-columns:1fr;gap:6px}.retrofit-explainer{grid-column:1}.pue-track{grid-row:2;grid-column:1/-1}.pue-track .pue-markers{grid-row:3;grid-column:1/-1}}
+@media(max-width:540px){.study-controls form label,.pue-row{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.study-controls input[type=range]{grid-row:2;grid-column:1/-1}.study-controls output{grid-row:1;grid-column:2}.chip-input{grid-template-columns:1fr;gap:6px}.pue-description{grid-column:1}.pue-track{grid-row:2;grid-column:1/-1}.pue-track .pue-markers{grid-row:3;grid-column:1/-1}}
 @media(max-width:480px){.tools h1{font-size:36px}.study-controls .tools{align-items:flex-start}.return-table th,.return-table td{font-size:13px;padding-inline:4px}.return-table thead th{font-size:12px}.metric-unit{white-space:normal}}
+ .investment{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.investment strong{font-size:clamp(22px,3vw,36px);overflow-wrap:anywhere}
+.investment p{grid-column:1/-1}
+.assumption-info{border:1px solid currentColor;border-radius:50%;font:600 12px Georgia;background:transparent;padding:0;width:19px;height:19px;cursor:help;margin-inline-start:6px}
+.assumption-tip{display:none;background:var(--ink);color:white;padding:8px 12px;border-radius:6px;max-width:32em;margin-block:4px;font-size:13px}
+.assumption-info:hover + .assumption-tip,.assumption-info:focus + .assumption-tip{display:block}
+@media(max-width:620px){.investment{grid-template-columns:1fr}.investment>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px}}
 </style>
 <main>
   <header><span class="logo">nook<i></i></span><a id="workspace" href="/portal#studies">Sky Harbour workspace</a></header>
   <p id="model-unavailable">The financial model is unavailable. Contact the Nook team for access.</p>
-  <section class="study-controls" id="study-controls" aria-labelledby="control-heading" hidden>
-    <div class="tools"><h1 id="control-heading">Control panel</h1><label>Campus <select id="campus"></select></label></div>
-    <form id="study-inputs">
-      <div class="chip-input">
-        <span id="chip-label">Chip model</span>
-        <div class="chip-options" role="radiogroup" aria-labelledby="chip-label">
-          <label class="chip-choice"><input type="radio" name="chip" value="h100" checked><span>NVIDIA H100</span></label>
-          <label class="chip-choice"><input type="radio" name="chip" value="b200"><span>NVIDIA B200</span></label>
-        </div>
-      </div>
-      <label for="connection"><span id="connection-label">Interconnection size</span><input id="connection" aria-labelledby="connection-label" type="range" min="0.1" max="50" step="0.1" value="10"><output id="connection-value" for="connection" aria-hidden="true">10 MW</output></label>
-      <label for="peak-shave" id="peak-shave-row"><span id="peak-shave-label">Battery peak shave target</span><input id="peak-shave" aria-labelledby="peak-shave-label" type="range" min="0" max="100" step="1" value="20"><output id="peak-shave-value" for="peak-shave" aria-hidden="true">20%</output></label>
-      <p id="battery-status" class="model-note" role="status"></p>
-      <div class="chip-input" id="retrofit-row" hidden>
-        <span id="retrofit-label">Site retrofit capex</span>
-        <div class="chip-options retrofit-options" id="retrofit-options" role="radiogroup" aria-labelledby="retrofit-label" aria-describedby="retrofit-explainer"></div>
-        <p id="retrofit-explainer" class="model-note retrofit-explainer">Estimated upfront cost to adapt the campus for compute. The model multiplies the local construction cost per MW of IT by the deployed design IT load, then applies the selected percentage.</p>
-      </div>
-      <div class="pue-row" id="pue-row" hidden>
-        <label for="pue">PUE</label>
-        <div class="pue-track">
-          <input id="pue" type="range" min="1" max="2" step="0.01" value="1.4" aria-describedby="pue-description">
-          <div class="pue-markers" id="pue-markers" role="group" aria-label="PUE benchmarks"></div>
-        </div>
-        <output id="pue-value" for="pue" aria-hidden="true">1.40</output>
-        <p id="pue-description" class="model-note retrofit-explainer">Power usage effectiveness is total facility power divided by IT power. Lower PUE leaves more power for compute.</p>
-      </div>
-      <label for="debt"><span id="debt-label">Debt financing</span><input id="debt" aria-labelledby="debt-label" type="range" min="0" max="100" step="1" value="50"><output id="debt-value" for="debt" aria-hidden="true">50%</output></label>
-      <label for="interest"><span id="interest-label">Annual interest rate</span><input id="interest" aria-labelledby="interest-label" type="range" min="0" max="25" step="0.1" value="8"><output id="interest-value" for="interest" aria-hidden="true">8%</output></label>
-      <label for="utilization"><span id="utilization-label">Commercial utilization</span><input id="utilization" aria-labelledby="utilization-label" type="range" min="0" max="100" step="1" value="75"><output id="utilization-value" for="utilization" aria-hidden="true">75%</output></label>
-      <label for="gpu-rate"><span id="gpu-rate-label">Rate per GPU-hour</span><input id="gpu-rate" aria-labelledby="gpu-rate-label" type="range" min="0" max="20" step="0.01" value="0"><output id="gpu-rate-value" for="gpu-rate" aria-hidden="true"></output></label>
-      <label for="residual"><span id="residual-label">Residual value (% of server capex)</span><input id="residual" aria-labelledby="residual-label" type="range" min="0" max="100" step="1" value="10"><output id="residual-value" for="residual" aria-hidden="true">10%</output></label>
-      <button type="reset" class="reset-controls">Reset to defaults</button>
-    </form>
-  </section>
   <section class="financial-summary" id="financial-summary" aria-labelledby="summary-heading" hidden>
-    <h2 id="summary-heading">Summary</h2>
+    <div class="tools"><h1 id="summary-heading">Summary</h1><label>Campus <select id="campus"></select></label></div>
     <p id="status" role="status"></p>
     <div class="investment">
-      <div><span>Initial modeled capex</span><strong id="capex">—</strong></div>
+      <div><span>CapEx</span><strong id="capex">—</strong></div>
+      <div><span>Yearly cash flow</span><strong id="yearly-cash-flow">—</strong></div>
+      <div><span>Payback period</span><strong id="headline-payback">—</strong></div>
       <p id="deployment"></p>
     </div>
     <table class="return-table" aria-label="Project and equity returns">
@@ -134,6 +105,38 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       </tbody>
     </table>
     <p id="returns-note" class="model-note"></p>
+  </section>
+  <section class="study-controls" id="study-controls" aria-labelledby="control-heading" hidden>
+    <div class="tools"><h2 id="control-heading">Control panel</h2></div>
+    <form id="study-inputs">
+      <div class="chip-input">
+        <span id="chip-label">Chip model</span>
+        <div class="chip-options" role="radiogroup" aria-labelledby="chip-label">
+          <label class="chip-choice"><input type="radio" name="chip" value="h100" checked><span>NVIDIA H100</span></label>
+          <label class="chip-choice"><input type="radio" name="chip" value="b200"><span>NVIDIA B200</span></label>
+        </div>
+      </div>
+      <label for="connection"><span id="connection-label">Interconnection size</span><input id="connection" aria-labelledby="connection-label" type="range" min="0.1" max="50" step="0.1" value="10"><output id="connection-value" for="connection" aria-hidden="true">10 MW</output></label>
+      <label for="peak-shave" id="peak-shave-row"><span id="peak-shave-label">Battery peak shave target</span><input id="peak-shave" aria-labelledby="peak-shave-label" type="range" min="0" max="100" step="1" value="20"><output id="peak-shave-value" for="peak-shave" aria-hidden="true">20%</output></label>
+      <p id="battery-status" class="model-note" role="status"></p>
+      <div class="pue-row" id="pue-row" hidden>
+        <label for="pue">PUE</label>
+        <div class="pue-track">
+          <input id="pue" type="range" min="1" max="2" step="0.01" value="1.4" aria-describedby="pue-description">
+          <div class="pue-markers" id="pue-markers" role="group" aria-label="PUE benchmarks"></div>
+        </div>
+        <output id="pue-value" for="pue" aria-hidden="true">1.40</output>
+        <p id="pue-description" class="model-note pue-description">Power usage effectiveness is total facility power divided by IT power. Lower PUE leaves more power for compute.</p>
+      </div>
+      <label for="debt"><span id="debt-label">Debt financing</span><input id="debt" aria-labelledby="debt-label" type="range" min="0" max="100" step="1" value="50"><output id="debt-value" for="debt" aria-hidden="true">50%</output></label>
+      <label for="interest"><span id="interest-label">Annual interest rate</span><input id="interest" aria-labelledby="interest-label" type="range" min="0" max="25" step="0.1" value="8"><output id="interest-value" for="interest" aria-hidden="true">8%</output></label>
+      <label for="utilization"><span id="utilization-label">Commercial utilization</span><input id="utilization" aria-labelledby="utilization-label" type="range" min="0" max="100" step="1" value="75"><output id="utilization-value" for="utilization" aria-hidden="true">75%</output></label>
+      <label for="gpu-rate"><span id="gpu-rate-label">Rate per GPU-hour</span><input id="gpu-rate" aria-labelledby="gpu-rate-label" type="range" min="0" max="20" step="0.01" value="0"><output id="gpu-rate-value" for="gpu-rate" aria-hidden="true"></output></label>
+      <label for="residual"><span id="residual-label">Residual value (% of server capex)</span><input id="residual" aria-labelledby="residual-label" type="range" min="0" max="100" step="1" value="10"><output id="residual-value" for="residual" aria-hidden="true">10%</output></label>
+      <button type="reset" class="reset-controls">Reset to defaults</button>
+    </form>
+  </section>
+  <section id="study-details" aria-label="Study details" hidden>
     <details class="model-assumptions" id="campus-energy" hidden>
       <summary>Campus energy history</summary>
       <p id="energy-status" class="model-note" role="status"></p>
