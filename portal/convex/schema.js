@@ -73,6 +73,7 @@ export default defineSchema({
     address: str,
     description: v.optional(str),
     requestId: v.optional(str),
+    hiddenFromSites: v.optional(v.boolean()),
     utility: str,
     connection: str,
     consumption: str,

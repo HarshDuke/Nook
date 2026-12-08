@@ -20,6 +20,13 @@ test("Sky Harbour site requests persist after sign-out and a new sign-in", async
   const saved = await op("second","mine");
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject(request);
+  await expect(op("second","setSiteRequestVisibility",{requestId:crypto.randomUUID(),hidden:true})).rejects.toThrow("Site request unavailable");
+  await op("second","setSiteRequestVisibility",{requestId:request.requestId,hidden:true});
+  await op("second","logout");
+  await google("third");
+  expect(await op("third","mine")).toMatchObject([{...request,hiddenFromSites:true}]);
+  await op("third","setSiteRequestVisibility",{requestId:request.requestId,hidden:false});
+  expect(await op("third","mine")).toMatchObject([{...request,hiddenFromSites:false}]);
 });
 
 test("invite, identity link, company access, approval, audit and revocation", async () => {
