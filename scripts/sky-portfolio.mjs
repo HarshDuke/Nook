@@ -7,7 +7,7 @@ const profiles = {}, traces = {};
 for (const code of ['SGR','BNA','DVT','OPF','SWF']) {
   const sample = code === 'SWF' ? generateSkyHarbour('electrified') : generateSite(code.toLowerCase());
   if(code!=="SWF")sample.data.load=sample.data.load.map(Math.round);
-  profiles[code]=siteScenarios(sample.data,parameters);
+  profiles[code]=siteScenarios(sample.data,{...parameters,capacity:sample.assumptions?.assumedConnectionKW ?? parameters.capacity});
   traces[code]={start:sample.data.dates[0],dt:sample.data.dt,load:sample.data.load};
   if(code!=='SWF'){
     const pack=g=>({load:g.data.load.map(Math.round), motor:g.rows.map(row=>Math.round(row.components.doorMotor*g.normalizationFactor))});
