@@ -165,14 +165,14 @@ export function mountEnergyHistory(root, loadProfile, efficiency) {
     const control = mode === 'day' ? date : mode === 'month' ? month : year;
     if (!control.value || !control.validity.valid) return;
     const manual = model.batteryStatus === 'Manual peak override';
-    const key = [year.value, model.effectiveUsageMW, model.batteryPowerMW, model.batteryUsableMWh].join('/');
+    const key = [year.value, model.effectiveUsageMW, model.batteryPowerMW, model.shavingMWh].join('/');
     try {
       let after = null;
       if (!manual) {
         if (gridCache?.key !== key) {
           gridCache = {key, load: gridLoadAfterBattery(load, {
             ceilingKW: model.effectiveUsageMW * 1000, powerKW: model.batteryPowerMW * 1000,
-            usableKWh: model.batteryUsableMWh * 1000, efficiency,
+            usableKWh: model.shavingMWh * 1000, efficiency,
           })};
         }
         after = gridCache.load;
@@ -181,7 +181,7 @@ export function mountEnergyHistory(root, loadProfile, efficiency) {
       const beforePeak = Math.max(...rows.map(row => row.before));
       const afterPeak = after ? Math.max(...rows.map(row => row.after)) : null;
       const message = manual ? 'Manual peak override bypasses battery dispatch.'
-        : model.batteryPowerMW > 0 ? 'Grid draw includes battery charging and discharging.'
+        : model.shavingMWh > 0 ? 'Grid draw includes battery charging and discharging.'
           : model.batteryStatus.startsWith('Target infeasible') ? 'The target is infeasible. The two lines overlap.'
             : 'A 0% shave target leaves the two lines overlapping.';
       const resolution = mode === 'day' ? '15-minute average load'

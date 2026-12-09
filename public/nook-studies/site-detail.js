@@ -16,7 +16,7 @@ function mountStudy() {
   const ratio = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const percent = new Intl.NumberFormat('en-US', {style: 'percent', maximumFractionDigits: 1});
   const sliders = [
-    ['connection', ' MW'], ['peak-shave', '%'], ['pue', 'ratio'], ['debt', '%'], ['interest', '%'],
+    ['connection', ' MW'], ['pue', 'ratio'], ['debt', '%'], ['interest', '%'],
     ['utilization', '%'], ['gpu-rate', '$'], ['residual', '%'],
     ['project-return', '%'], ['equity-return', '%'],
   ];
@@ -124,7 +124,7 @@ function mountStudy() {
       ratePerGPUHour: $('gpu-rate').valueAsNumber,
       residualShare: $('residual').valueAsNumber / 100,
       loadMode: 'profile',
-      peakShavePct: $('peak-shave').valueAsNumber,
+      intervalShavePct: 0,
       pue: $('pue').valueAsNumber,
       projectRequiredReturn: $('project-return').valueAsNumber / 100,
       equityRequiredReturn: $('equity-return').valueAsNumber / 100,
