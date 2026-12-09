@@ -21,6 +21,7 @@ function mountStudy() {
     ['project-return', '%'], ['equity-return', '%'],
   ];
   const chip = form.elements.namedItem('chip');
+  const batteryUse = form.elements.namedItem('battery-use');
   let selectedPeriod = 0;
   async function loadEnergyProfile(code) {
     const trace = traces?.[code];
@@ -40,7 +41,7 @@ function mountStudy() {
 
   const defaultChip = modelDefaults.rackId;
   const defaults = {
-    chip: defaultChip,
+    chip: defaultChip, batteryUse: '0',
     ...Object.fromEntries(sliders.map(([id]) => [id, $(id).defaultValue])),
     connection: modelDefaults.interconnectionMW,
     debt: modelDefaults.debtShare * 100,
@@ -124,7 +125,7 @@ function mountStudy() {
       ratePerGPUHour: $('gpu-rate').valueAsNumber,
       residualShare: $('residual').valueAsNumber / 100,
       loadMode: 'profile',
-      intervalShavePct: 0,
+      intervalShavePct: Number(batteryUse.value),
       pue: $('pue').valueAsNumber,
       projectRequiredReturn: $('project-return').valueAsNumber / 100,
       equityRequiredReturn: $('equity-return').valueAsNumber / 100,
@@ -211,7 +212,7 @@ function mountStudy() {
     }
     $('status').textContent = issues.join(' ');
     $('battery-status').textContent = result
-      ? result.batteryStatus + ' · ' + numbers.format(result.effectiveUsageMW) + ' MW effective grid load' +
+      ? (result.shavingMWh > 0 ? 'Shaves the highest 2% of site-load intervals' : result.batteryStatus) + ' · ' + numbers.format(result.effectiveUsageMW) + ' MW effective grid load' +
         (result.batteryPowerMW > 0
           ? ' · ' + numbers.format(result.batteryPowerMW) + ' MW / ' +
             numbers.format(result.batteryUsableMWh) + ' MWh usable battery'
@@ -302,6 +303,7 @@ function mountStudy() {
   function loadCampus() {
     const values = rememberedInputs.get(campus.value) ?? defaults;
     chip.value = values.chip;
+    batteryUse.value = values.batteryUse;
     for (const [id] of sliders) $(id).value = values[id];
     render();
   }
@@ -318,7 +320,7 @@ function mountStudy() {
       if (rate.valueAsNumber === rackUnits[previousChip].rent) rate.value = rackUnits[chip.value].rent;
     }
     rememberedInputs.set(campus.value, {
-      chip: chip.value,
+      chip: chip.value, batteryUse: batteryUse.value,
       ...Object.fromEntries(sliders.map(([id]) => [id, $(id).value])),
     });
     render();
