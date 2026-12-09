@@ -48,7 +48,7 @@ test('Excel exports require approved Sky Harbour access and uploads require an i
   const form = {
     method: 'POST', type: 'application/x-www-form-urlencoded',
     body: new URLSearchParams({settings: JSON.stringify({
-      campus:'BNA', rackId:'h100', interconnectionMW:10.3, peakShavePct:24, retrofitCase:'Major upgrades',
+      campus:'DVT', rackId:'h100', interconnectionMW:10.3, intervalShavePct:2,
       pue:1.13, debtShare:.53, interestRate:.083, commercialUtilization:.72, ratePerGPUHour:3.11, residualShare:.13,
     })}),
   };
