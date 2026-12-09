@@ -3,10 +3,8 @@ import {strFromU8, strToU8, unzipSync, zipSync} from 'fflate';
 // The input layout and formulas below target this exact template revision.
 export const studyWorkbookRevision = 'e8476d2386f44be2adb52144731ed1c946c1fe57c7e91cebc3fdad563602a03a';
 const workbookLocations = {
-  SGR: 'Sugar Land Regional, TX',
-  BNA: 'Nashville International, TN',
-  DVT: 'Phoenix Deer Valley, AZ',
-  OPF: 'Miami-Opa Locka Executive, FL',
+  DVT: {name: 'Phoenix Deer Valley, AZ', state: 'AZ'},
+  OPF: {name: 'Miami-Opa Locka Executive, FL', state: 'FL'},
 };
 const studyInputRanges = {
   interconnectionMW: [.1, 50], pue: [1, 2],
@@ -107,7 +105,7 @@ function batteryWorksheet(model) {
     ['Host-load interval scenarios'],
     ['Peak and 98th-percentile ceiling are in MW. Shaving energy is usable AC MWh at 85% round-trip efficiency.'],
     ['Campus', 'Peak MW', '2% ceiling MW', 'Shaving MWh', 'Annual discharge MWh'],
-    ...Object.entries(workbookLocations).map(([code, name]) => {
+    ...Object.entries(workbookLocations).map(([code, {name}]) => {
       const p = model.intervalProfiles[code];
       return [name, p.peakMW, p.ceilingMW, p.shavingMWh, p.annualDischargeMWh];
     }),
@@ -123,7 +121,7 @@ function batteryWorksheet(model) {
 }
 
 function scenarioComparison(xml) {
-  const lookup = (col, row) => 'INDEX(Battery!$' + col + '$4:$' + col + '$7,B' + row + ')';
+  const lookup = (col, row) => 'INDEX(Battery!$' + col + '$4:$' + col + '$5,B' + row + ')';
   for (const [ref, value] of Object.entries({
     A24: 'Both cases reserve five hours for the full facility load. Shaving uses the highest 2% of host-load intervals.',
     L30: {formula: 'Inputs!B16'}, A25: {formula: 'Inputs!B16'}, A26: 'Intervals shaved', A28: .02,
@@ -132,16 +130,17 @@ function scenarioComparison(xml) {
     const peak = lookup('B', row), ceiling = lookup('C', row);
     const shave = 'AND(A' + row + '=2%,Inputs!B8>' + ceiling + ')';
     const formulas = {
-      B: 'MATCH(Inputs!B6,Battery!$A$4:$A$7,0)', C: 'IF(OR(A' + row + '=0,' + shave + '),"Feasible","Infeasible")',
+      B: 'MATCH(Inputs!B6,Battery!$A$4:$A$5,0)', C: 'IF(OR(A' + row + '=0,' + shave + '),"Feasible","Infeasible")',
       D: 'IF(' + shave + ',' + ceiling + ',' + peak + ')',
       E: 'IF(' + shave + ',MAX(H' + row + ',' + peak + '-' + ceiling + ',' + ceiling + '),H' + row + ')',
-      F: 'H' + row + '*Battery!$B$8+IF(' + shave + ',' + lookup('D', row) + ',0)',
+      F: 'H' + row + '*Battery!$B$6+IF(' + shave + ',' + lookup('D', row) + ',0)',
       G: 'IF(' + shave + ',' + lookup('E', row) + '*(1/Inputs!B26-1),0)',
     };
     for (const [col, formula] of Object.entries(formulas)) xml = writeStudyCell(xml, col + row, {formula});
   }
   // Drop the retired third alternative and its helper calculations.
-  return xml.replace(/<x:row\b[^>]*\br="(?:29|74|85)"[^>]*>[\s\S]*?<\/x:row>/g, '');
+  return xml.replace(/<x:row\b[^>]*\br="(?:29|74|85)"[^>]*>[\s\S]*?<\/x:row>/g, '')
+    .replaceAll('$E$13:$E$16', '$E$15:$E$16').replaceAll('$A$13:$A$16', '$A$15:$A$16');
 }
 
 export function createStudyWorkbook(bytes, settings, model) {
@@ -153,12 +152,12 @@ export function createStudyWorkbook(bytes, settings, model) {
   const rack = model.racks[settings.rackId];
   const pueCase = Object.keys(model.pueCases).find(name => model.pueCases[name] === settings.pue);
   const controls = {
-    B6: workbookLocations[settings.campus], B7: rack.name, B8: settings.interconnectionMW,
+    B6: workbookLocations[settings.campus].name, B7: rack.name, B8: settings.interconnectionMW,
     B11: pueCase ?? 'Base', B14: null, B15: (settings.intervalShavePct ?? 0) / 100,
     A15: 'Host-load intervals shaved', C15: '% of intervals', D15: 'Choose 0% or 2%',
     F15: 'Both scenarios reserve five hours of backup for the full facility load.',
     B16: {formula:'IF(B19=0,"No peak shaving","2% peak shaving")'},
-    B17: {formula:"INDEX(Battery!B4:B7,MATCH(B6,Battery!A4:A7,0))"},
+    B17: {formula:'INDEX(Battery!B4:B5,MATCH(B6,Battery!A4:A5,0))'},
     B18: {formula:'IF(B19=0,Sensitivity!D83,Sensitivity!D84)'},
     B19: {formula:'IF(AND(B15=2%,Sensitivity!C84="Feasible"),2%,0)'},
     A19: 'Applied interval share', C19: '% of intervals', D19: 'Selected feasible case',
@@ -210,20 +209,32 @@ export function createStudyWorkbook(bytes, settings, model) {
       write(part, xml.replace(pueLookup, 'Inputs!$B$65'));
     }
   }
-  inputs = inputs.replace(/<x:dataValidation\b[^>]*sqref="B15"[^>]*>[\s\S]*?<\/x:dataValidation>/,
-    '<x:dataValidation type="list" showErrorMessage="1" sqref="B15"><x:formula1>INDIRECT("Battery!B9:B10")</x:formula1></x:dataValidation>');
+  inputs = inputs.replace('$A$4:$A$7', '$A$4:$A$5')
+    .replaceAll('$E$13:$E$16', '$E$15:$E$16').replaceAll('$A$13:$A$16', '$A$15:$A$16')
+    .replace(/<x:dataValidation\b[^>]*sqref="B15"[^>]*>[\s\S]*?<\/x:dataValidation>/,
+      '<x:dataValidation type="list" showErrorMessage="1" sqref="B15"><x:formula1>INDIRECT("Battery!B7:B8")</x:formula1></x:dataValidation>');
   let locations = read(worksheet(8));
-  for (const [index, code] of Object.keys(workbookLocations).entries()) {
+  for (const [index, [code, {name, state}]] of Object.entries(workbookLocations).entries()) {
     const campus = model.campuses[code];
-    locations = writeStudyCell(locations, 'C' + (4 + index), campus.rate);
-    if (campus.rateSource) locations = writeStudyCell(locations, 'D' + (4 + index), campus.rateSource);
+    const row = 4 + index;
+    locations = writeStudyCell(locations, 'A' + row, name);
+    locations = writeStudyCell(locations, 'B' + row, state);
+    locations = writeStudyCell(locations, 'C' + row, campus.rate);
+    locations = writeStudyCell(locations, 'D' + row, campus.rateSource ?? 'Modeled electricity price');
+    locations = writeStudyCell(locations, 'A' + (15 + index), {formula: 'A' + row});
   }
+  // Keep the PUE lookup in columns E:F while clearing the retired campus cells.
+  for (const row of [6, 7]) {
+    for (const col of ['A', 'B', 'C', 'D']) locations = writeStudyCell(locations, col + row, null);
+  }
+  locations = locations.replace(/<x:row\b[^>]*\br="(?:13|14)"[^>]*>[\s\S]*?<\/x:row>/g, '');
   write(worksheet(8), writeStudyCell(locations, 'A9', 'Electricity prices are planning benchmarks. See the source beside each campus.'));
   write(worksheet(6), batteryWorksheet(model));
   write(worksheet(4), scenarioComparison(read(worksheet(4))));
   write(inputPart, inputs);
   const summaryPart = worksheet(1);
-  write(summaryPart, lifetimeBreakevenSummary(writeStudyCell(read(summaryPart), 'A15', 'Host-load intervals shaved')));
+  const summary = read(summaryPart).replace('$C$4:$C$7', '$C$4:$C$5').replace('$A$4:$A$7', '$A$4:$A$5');
+  write(summaryPart, lifetimeBreakevenSummary(writeStudyCell(summary, 'A15', 'Host-load intervals shaved')));
 
   // Excel recalculates the saved formulas on open, with the template's existing iterative settings.
   for (const part of Object.keys(archive).filter(name => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))) {
