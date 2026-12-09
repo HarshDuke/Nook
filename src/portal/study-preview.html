@@ -21,6 +21,9 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
 .study-controls form .chip-choice{position:relative;display:block;min-height:0;cursor:pointer}
 .chip-choice input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 .chip-choice span{display:grid;place-items:center;min-height:44px;padding:4px 7px;text-align:center;border-radius:6px}
+.battery-options{display:flex;flex-wrap:wrap}
+.battery-options .chip-choice{flex:1 1 0;min-width:max-content}
+.battery-options .chip-choice span{white-space:nowrap}
 .chip-choice input:checked+span{color:#fffefa;background:#244a36}
 .chip-choice input:focus-visible+span{outline:2px solid #a76a28;outline-offset:2px}
 .study-controls input[type=range]{width:100%;min-width:0;height:44px;padding:0;margin:0;border:0;background:transparent;accent-color:#37654f;cursor:pointer}
@@ -149,7 +152,7 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
       <label for="connection"><span id="connection-label">Interconnection size</span><input id="connection" aria-labelledby="connection-label" type="range" min="0.1" max="50" step="0.1" value="10"><output id="connection-value" for="connection" aria-hidden="true">10 MW</output></label>
       <div class="chip-input">
         <span id="battery-role-label">Battery use</span>
-        <div class="chip-options" role="radiogroup" aria-labelledby="battery-role-label">
+        <div class="chip-options battery-options" role="radiogroup" aria-labelledby="battery-role-label">
           <label class="chip-choice"><input type="radio" name="battery-use" value="0" checked><span>Backup only</span></label>
           <label class="chip-choice"><input type="radio" name="battery-use" value="2"><span>Backup + more compute</span></label>
         </div>
