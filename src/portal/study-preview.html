@@ -147,6 +147,13 @@ dialog button{background:#194533;color:white;border:0;border-radius:6px;padding:
         </div>
       </div>
       <label for="connection"><span id="connection-label">Interconnection size</span><input id="connection" aria-labelledby="connection-label" type="range" min="0.1" max="50" step="0.1" value="10"><output id="connection-value" for="connection" aria-hidden="true">10 MW</output></label>
+      <div class="chip-input">
+        <span id="battery-role-label">Battery use</span>
+        <div class="chip-options" role="radiogroup" aria-labelledby="battery-role-label">
+          <label class="chip-choice"><input type="radio" name="battery-use" value="0" checked><span>Backup only</span></label>
+          <label class="chip-choice"><input type="radio" name="battery-use" value="2"><span>Backup + more compute</span></label>
+        </div>
+      </div>
       <p id="battery-status" class="model-note" role="status"></p>
       <div class="pue-row" id="pue-row" hidden>
         <label for="pue">PUE</label>
