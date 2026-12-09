@@ -14,10 +14,10 @@
       "annualDischargeMWh": 86.3335
     },
     "DVT": {
-      "peakMW": 6.0,
-      "ceilingMW": 3.231,
-      "shavingMWh": 6.1152125,
-      "annualDischargeMWh": 74.591166667
+      "peakMW": 7,
+      "ceilingMW": 3.769,
+      "shavingMWh": 7.141325,
+      "annualDischargeMWh": 87.110083333
     },
     "OPF": {
       "peakMW": 6.0,
@@ -37,11 +37,15 @@
     },
     "DVT": {
       "cost": 11050000,
-      "rate": 0.1245
+      "rate": 0.0805,
+      "interconnectionMW": 11,
+      "rateSource": "EIA 2025 state industrial average"
     },
     "OPF": {
       "cost": 11000000,
-      "rate": 0.1153
+      "rate": 0.0891,
+      "interconnectionMW": 9.5,
+      "rateSource": "EIA 2025 state industrial average"
     }
   },
   "racks": {

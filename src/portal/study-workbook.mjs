@@ -212,6 +212,13 @@ export function createStudyWorkbook(bytes, settings, model) {
   }
   inputs = inputs.replace(/<x:dataValidation\b[^>]*sqref="B15"[^>]*>[\s\S]*?<\/x:dataValidation>/,
     '<x:dataValidation type="list" showErrorMessage="1" sqref="B15"><x:formula1>INDIRECT("Battery!B9:B10")</x:formula1></x:dataValidation>');
+  let locations = read(worksheet(8));
+  for (const [index, code] of Object.keys(workbookLocations).entries()) {
+    const campus = model.campuses[code];
+    locations = writeStudyCell(locations, 'C' + (4 + index), campus.rate);
+    if (campus.rateSource) locations = writeStudyCell(locations, 'D' + (4 + index), campus.rateSource);
+  }
+  write(worksheet(8), writeStudyCell(locations, 'A9', 'Electricity prices are planning benchmarks. See the source beside each campus.'));
   write(worksheet(6), batteryWorksheet(model));
   write(worksheet(4), scenarioComparison(read(worksheet(4))));
   write(inputPart, inputs);

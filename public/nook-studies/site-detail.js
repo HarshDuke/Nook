@@ -118,7 +118,7 @@ function mountStudy() {
     return {
       rackId: chip.value, campus: campus.value,
       interconnectionMW: $('connection').valueAsNumber,
-      maximumUsageMW: workbookModel.battery[campus.value + '|0'].peakMW,
+      maximumUsageMW: workbookModel.intervalProfiles[campus.value].peakMW,
       debtShare: $('debt').valueAsNumber / 100,
       interestRate: $('interest').valueAsNumber / 100,
       commercialUtilization: $('utilization').valueAsNumber / 100,
@@ -240,7 +240,7 @@ function mountStudy() {
       ['Engineering utilization', percent.format(a.engineeringUtilization), 'Share of rack power capacity used when sizing the deployment. The model rounds down to whole racks.'],
       ['Power usage effectiveness (PUE)', format(result?.pue, ratio), 'Total facility power divided by IT power. At a PUE of 1.40, delivering 1 MW to IT requires 1.40 MW at the facility.'],
       ['Off-rack networking and management', percent.format(a.offRackShare), 'Share of IT power reserved for networking and management equipment outside the compute racks.'],
-      ['Electricity price', result ? numbers.format(result.electricityRate * 100) + ' ¢/kWh' : '—', 'Modeled electricity price for this campus, applied to facility energy and battery losses.'],
+      ['Electricity price', result ? numbers.format(result.electricityRate * 100) + ' ¢/kWh' : '—', (workbookModel.campuses[campus.value].rateSource ?? 'Modeled electricity price') + ', applied to facility energy and battery losses.'],
       ['Rental benchmark per GPU-hour', format(result?.rack.rent, price), 'Reference hourly rental price for one GPU of the selected type. Adjust scenario sets the hourly rate used for revenue.'],
       ['Rack capex reference', format(result?.rack.price, dollars), 'Estimated upfront purchase price of one complete server rack of the selected type.'],
       ['Battery round-trip efficiency', format(a.batteryEfficiency, percent), 'Share of charging energy recovered when the battery discharges.'],
@@ -301,7 +301,9 @@ function mountStudy() {
   }
 
   function loadCampus() {
-    const values = rememberedInputs.get(campus.value) ?? defaults;
+    const values = rememberedInputs.get(campus.value) ?? {
+      ...defaults, connection: workbookModel.campuses[campus.value].interconnectionMW ?? defaults.connection,
+    };
     chip.value = values.chip;
     batteryUse.value = values.batteryUse;
     for (const [id] of sliders) $(id).value = values[id];

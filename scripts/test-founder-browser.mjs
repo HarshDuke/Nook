@@ -195,9 +195,9 @@ try {
     assert.equal(await studies.getAttribute('aria-current'),'page');
     await workspace.getByRole('link',{name:'Sites',exact:true}).click();
     const sites=page.getByRole('table',{name:'Sky Harbour sites'});
-    const complete=sites.getByRole('row',{name:/Nashville International Airport/});
+    const complete=sites.getByRole('row',{name:/Miami-Opa locka Executive Airport/});
     await complete.getByText('Study complete',{exact:true}).waitFor();
-    assert.match(await complete.getByRole('link').getAttribute('href'),/campus=BNA#studies$/);
+    assert.match(await complete.getByRole('link').getAttribute('href'),/campus=OPF#studies$/);
     await page.getByRole('button',{name:'Add site',exact:true}).click();
     const add=page.getByRole('dialog',{name:'Add site',exact:true});
     await add.getByLabel('Site name',{exact:true}).fill('Test site');

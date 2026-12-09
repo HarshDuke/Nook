@@ -35,9 +35,9 @@ export const SITES={
 // DVT/OPF Phase I hangar counts and rentable areas: Sky Harbour quarterly filings.
  // Climate curves below are rounded engineering assumptions, not observed weather.
 Object.assign(SITES,{
- dvt:{code:'DVT',hangars:8,sqft:134270,occupancy:.77,heat:'heat_pump',seed:2026112703,timeZone:'America/Phoenix',
+ dvt:{code:'DVT',powerAssumptions:{imposedPeakKW:7000,assumedConnectionKW:11000},hangars:8,sqft:134270,occupancy:.77,heat:'heat_pump',seed:2026112703,timeZone:'America/Phoenix',
  meanF:[56,60,66,73,82,92,97,96,90,77,64,55],highF:[67,71,78,86,95,105,107,105,100,88,75,66],lowF:[45,49,54,60,69,79,87,85,80,66,53,45],assumedDewpointF:[31,34,35,34,35,39,60,61,53,42,35,32]},
- opf:{code:'OPF',hangars:12,sqft:160092,occupancy:1,heat:'heat_pump',seed:2026112704,timeZone:'America/New_York',
+ opf:{code:'OPF',powerAssumptions:{assumedConnectionKW:9500},hangars:12,sqft:160092,occupancy:1,heat:'heat_pump',seed:2026112704,timeZone:'America/New_York',
  meanF:[68,70,73,76,80,83,84,84,83,79,74,70],highF:[76,78,80,84,87,89,91,91,89,86,81,77],lowF:[60,62,65,68,73,76,77,77,76,72,67,63],assumedDewpointF:[57,59,61,64,69,73,74,75,74,70,64,60]}
 });
 function clock(date,fmt){const p=Object.fromEntries(fmt.formatToParts(date).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]));return {...p,hour:p.hour+p.minute/60,weekday:new Date(Date.UTC(p.year,p.month-1,p.day)).getUTCDay()};}
@@ -50,7 +50,7 @@ const celsius=f=>(f-32)*5/9;
 function vaporPressure(tC){return .61094*Math.exp(17.625*tC/(tC+243.04));}
 function humidityRatio(tF,rh=1){const v=rh*vaporPressure(celsius(tF));return .62198*v/(101.325-v);}
 export function generateSite(id,year=2025){
- const s=SITES[id];if(!s)throw Error('Unknown campus');const a=SHARED,dt=a.dtHours,start=Date.UTC(year,0,1);
+ const s=SITES[id];if(!s)throw Error('Unknown campus');const a={...SHARED,...s.powerAssumptions},dt=a.dtHours,start=Date.UTC(year,0,1);
  const days=(Date.UTC(year+1,0,1)-start)/86400000,n=days*96,seed=s.seed+(year-2025)*7919,r=rng(seed);
  const fmt=new Intl.DateTimeFormat('en-US',{timeZone:s.timeZone||a.timeZone,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'});
  const dates=Array.from({length:n},(_,i)=>new Date(start+i*900000).toISOString()),clocks=dates.map(d=>clock(new Date(d),fmt));
@@ -109,8 +109,8 @@ export function generateSite(id,year=2025){
  }
  const rawPeak=Math.max(...raw),factor=a.imposedPeakKW/rawPeak,load=raw.map(v=>v*factor);
  load[raw.indexOf(rawPeak)]=a.imposedPeakKW;
- const data={dates,load,dt,source:`SYNTHETIC ${s.code} working case | ${VERSION} | imposed 6 MW peak`,synthetic:true,assumedDates:false};
+ const data={dates,load,dt,source:`SYNTHETIC ${s.code} working case | ${VERSION} | imposed ${a.imposedPeakKW/1000} MW peak`,synthetic:true,assumedDates:false};
  const sum=raw.reduce((x,y)=>x+y,0),componentMWh=Object.fromEntries(Object.keys(rows[0].components).map(k=>[k,rows.reduce((x,row)=>x+row.components[k],0)*dt*factor/1000]));
  return {site:s,assumptions:a,version:VERSION,data,rows,events,rawLoad:raw,normalizationFactor:factor,
- stats:{rawPeakKW:rawPeak,rawAnnualMWh:sum*dt/1000,annualMWh:sum*dt*factor/1000,meanMW:sum/n*factor/1000,minMW:Math.min(...load)/1000,peakMW:6,loadFactor:sum/n/rawPeak,hoursAbove5MW:load.filter(v=>v>5000).length*dt,imposedPeakWPerSqft:6000000/s.sqft,doorEvents:openings.reduce((x,y)=>x+y,0),meanDoorEventsPerBayDay:openings.reduce((x,y)=>x+y,0)/(s.hangars*days),componentMWh}};
+ stats:{rawPeakKW:rawPeak,rawAnnualMWh:sum*dt/1000,annualMWh:sum*dt*factor/1000,meanMW:sum/n*factor/1000,minMW:Math.min(...load)/1000,peakMW:a.imposedPeakKW/1000,loadFactor:sum/n/rawPeak,hoursAbove5MW:load.filter(v=>v>5000).length*dt,imposedPeakWPerSqft:(a.imposedPeakKW*1000)/s.sqft,doorEvents:openings.reduce((x,y)=>x+y,0),meanDoorEventsPerBayDay:openings.reduce((x,y)=>x+y,0)/(s.hangars*days),componentMWh}};
 }
