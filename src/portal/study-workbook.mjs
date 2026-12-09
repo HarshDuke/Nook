@@ -9,7 +9,7 @@ const workbookLocations = {
   OPF: 'Miami-Opa Locka Executive, FL',
 };
 const studyInputRanges = {
-  interconnectionMW: [.1, 50], peakShavePct: [0, 100], pue: [1, 2],
+  interconnectionMW: [.1, 50], pue: [1, 2],
   debtShare: [0, 1], interestRate: [0, .25], commercialUtilization: [0, 1],
   ratePerGPUHour: [0, 20], residualShare: [0, 1],
 };
@@ -25,7 +25,7 @@ export function validStudyWorkbookSettings(settings, model) {
   return settings && ['campus', 'rackId'].every(key => typeof settings[key] === 'string') &&
     Object.hasOwn(workbookLocations, settings.campus) &&
     Object.hasOwn(model.racks, settings.rackId) &&
-    Number.isInteger(settings.peakShavePct) &&
+    ([0, 2].includes(settings.intervalShavePct) || (settings.intervalShavePct === undefined && Number.isInteger(settings.peakShavePct) && settings.peakShavePct >= 0 && settings.peakShavePct <= 100)) &&
     Object.entries(studyInputRanges).every(([name, [min, max]]) =>
       Number.isFinite(settings[name]) && settings[name] >= min && settings[name] <= max) &&
     ['projectRequiredReturn', 'equityRequiredReturn'].every(key => settings[key] === undefined ||
@@ -101,6 +101,49 @@ function insertFinancingReturns(inputs, settings, assumptions) {
   return shifted.replace('<x:row r="56"', rows + '<x:row r="56"');
 }
 
+// The profile coefficients come from replaying three years of quarter-hour site demand.
+function batteryWorksheet(model) {
+  const rows = [
+    ['Host-load interval scenarios'],
+    ['Peak and 98th-percentile ceiling are in MW. Shaving energy is usable AC MWh at 85% round-trip efficiency.'],
+    ['Campus', 'Peak MW', '2% ceiling MW', 'Shaving MWh', 'Annual discharge MWh'],
+    ...Object.entries(workbookLocations).map(([code, name]) => {
+      const p = model.intervalProfiles[code];
+      return [name, p.peakMW, p.ceilingMW, p.shavingMWh, p.annualDischargeMWh];
+    }),
+    ['Backup hours', model.backupHours],
+    ['No shaving', 0], ['Top 2% of intervals', .02],
+  ];
+  const content = rows.map((values, i) => '<x:row r="' + (i + 1) + '">' + values.map((value, j) =>
+    '<x:c r="' + String.fromCharCode(65 + j) + (i + 1) + '" t="' + (typeof value === 'number' ? 'n' : 'str') +
+    '"><x:v>' + xmlText(value) + '</x:v></x:c>').join('') + '</x:row>').join('');
+  return '<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:cols>' +
+    '<x:col min="1" max="1" width="40" customWidth="1"/><x:col min="2" max="5" width="23" customWidth="1"/>' +
+    '</x:cols><x:sheetData>' + content + '</x:sheetData></x:worksheet>';
+}
+
+function scenarioComparison(xml) {
+  const lookup = (col, row) => 'INDEX(Battery!$' + col + '$4:$' + col + '$7,B' + row + ')';
+  for (const [ref, value] of Object.entries({
+    A24: 'Both cases reserve five hours for the full facility load. Shaving uses the highest 2% of host-load intervals.',
+    L30: {formula: 'Inputs!B16'}, A25: {formula: 'Inputs!B16'}, A26: 'Intervals shaved', A28: .02,
+  })) xml = writeStudyCell(xml, ref, value);
+  for (const row of [83, 84]) {
+    const peak = lookup('B', row), ceiling = lookup('C', row);
+    const shave = 'AND(A' + row + '=2%,Inputs!B8>' + ceiling + ')';
+    const formulas = {
+      B: 'MATCH(Inputs!B6,Battery!$A$4:$A$7,0)', C: 'IF(OR(A' + row + '=0,' + shave + '),"Feasible","Infeasible")',
+      D: 'IF(' + shave + ',' + ceiling + ',' + peak + ')',
+      E: 'IF(' + shave + ',MAX(H' + row + ',' + peak + '-' + ceiling + ',' + ceiling + '),H' + row + ')',
+      F: 'H' + row + '*Battery!$B$8+IF(' + shave + ',' + lookup('D', row) + ',0)',
+      G: 'IF(' + shave + ',' + lookup('E', row) + '*(1/Inputs!B26-1),0)',
+    };
+    for (const [col, formula] of Object.entries(formulas)) xml = writeStudyCell(xml, col + row, {formula});
+  }
+  // Drop the retired third alternative and its helper calculations.
+  return xml.replace(/<x:row\b[^>]*\br="(?:29|74|85)"[^>]*>[\s\S]*?<\/x:row>/g, '');
+}
+
 export function createStudyWorkbook(bytes, settings, model) {
   const archive = unzipSync(bytes);
   const worksheet = number => 'xl/worksheets/sheet' + number + '.xml';
@@ -111,7 +154,21 @@ export function createStudyWorkbook(bytes, settings, model) {
   const pueCase = Object.keys(model.pueCases).find(name => model.pueCases[name] === settings.pue);
   const controls = {
     B6: workbookLocations[settings.campus], B7: rack.name, B8: settings.interconnectionMW,
-    B11: pueCase ?? 'Base', B14: null, B15: settings.peakShavePct / 100,
+    B11: pueCase ?? 'Base', B14: null, B15: (settings.intervalShavePct ?? 0) / 100,
+    A15: 'Host-load intervals shaved', C15: '% of intervals', D15: 'Choose 0% or 2%',
+    F15: 'Both scenarios reserve five hours of backup for the full facility load.',
+    B16: {formula:'IF(B19=0,"No peak shaving","2% peak shaving")'},
+    B17: {formula:"INDEX(Battery!B4:B7,MATCH(B6,Battery!A4:A7,0))"},
+    B18: {formula:'IF(B19=0,Sensitivity!D83,Sensitivity!D84)'},
+    B19: {formula:'IF(AND(B15=2%,Sensitivity!C84="Feasible"),2%,0)'},
+    A19: 'Applied interval share', C19: '% of intervals', D19: 'Selected feasible case',
+    B20: {formula:'IF(B19=0,Sensitivity!E83,Sensitivity!E84)'},
+    B21: {formula:'IF(B19=0,Sensitivity!F83,Sensitivity!F84)'},
+    B27: {formula:'IF(B19=0,Sensitivity!G83,Sensitivity!G84)'}, D27: 'Three-year annual average',
+    B26: model.assumptions.batteryEfficiency, D26: 'Fixed trace-sizing assumption',
+    D16: 'Selected interval scenario', D18: 'Host-load ceiling', F18: 'Used to calculate facility headroom.',
+    F19: 'Share of host-load intervals above the ceiling.', F20: 'Sized for backup and dispatch.',
+    F21: 'Five-hour reserve plus energy for shaving.', F27: 'Annual discharge times the round-trip loss factor.',
     B33: 'Fixed facility allowance', B37: model.assumptions.facilityCostPerITMW, B39: 1,
     A32: 'Facility infrastructure', A33: 'Cost basis', D33: 'Fixed assumption',
     F33: 'Applied to installed design IT capacity.', A37: 'Facility cost per installed IT MW',
@@ -125,7 +182,7 @@ export function createStudyWorkbook(bytes, settings, model) {
 
   // These template rows held the retired scenarios. Leave the multiplier at one
   // for the existing sensitivity formulas, and suppress the old case selector.
-  inputs = inputs.replace(/<x:row r="(34|35|36|39)"/g, '<x:row hidden="1" r="$1"');
+  inputs = inputs.replace(/<x:row r="(14|34|35|36|39)"/g, '<x:row hidden="1" r="$1"');
   inputs = inputs.replace(/<x:dataValidations count="(\d+)"([^>]*)>([\s\S]*?)<\/x:dataValidations>/,
     (original, count, attrs, children) => {
       const remaining = children.replace(/<x:dataValidation\b[^>]*sqref="B33"[^>]*>[\s\S]*?<\/x:dataValidation>/, '');
@@ -153,9 +210,13 @@ export function createStudyWorkbook(bytes, settings, model) {
       write(part, xml.replace(pueLookup, 'Inputs!$B$65'));
     }
   }
+  inputs = inputs.replace(/<x:dataValidation\b[^>]*sqref="B15"[^>]*>[\s\S]*?<\/x:dataValidation>/,
+    '<x:dataValidation type="list" showErrorMessage="1" sqref="B15"><x:formula1>INDIRECT("Battery!B9:B10")</x:formula1></x:dataValidation>');
+  write(worksheet(6), batteryWorksheet(model));
+  write(worksheet(4), scenarioComparison(read(worksheet(4))));
   write(inputPart, inputs);
   const summaryPart = worksheet(1);
-  write(summaryPart, lifetimeBreakevenSummary(read(summaryPart)));
+  write(summaryPart, lifetimeBreakevenSummary(writeStudyCell(read(summaryPart), 'A15', 'Host-load intervals shaved')));
 
   // Excel recalculates the saved formulas on open, with the template's existing iterative settings.
   for (const part of Object.keys(archive).filter(name => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))) {

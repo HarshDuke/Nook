@@ -81,7 +81,7 @@ function returns(initial, monthly, exit, {cashCosts, fullGPUHours, rent, billabl
 export function studyFinancials({
   rackId, campus, interconnectionMW, maximumUsageMW, debtShare, interestRate,
   commercialUtilization, ratePerGPUHour, residualShare, projectRequiredReturn, equityRequiredReturn,
-  loadMode = 'manual', peakShavePct = 0, pue,
+  loadMode = 'manual', peakShavePct = 0, intervalShavePct, pue,
 }, model) {
   const a = model.assumptions;
   projectRequiredReturn ??= a.projectRequiredReturn;
@@ -111,13 +111,32 @@ export function studyFinancials({
     throw new Error('Enter a nonnegative GPU-hour rate and commercial utilization and residual value from 0 to 100%.');
   }
   const profile = model.battery[campus + '|0'];
-  const target = loadMode === 'profile' ? model.battery[campus + '|' + peakShavePct] : null;
-  if (loadMode === 'profile' && !target) throw new Error('Select a valid peak-shave target.');
-  const sized = target?.feasible && peakShavePct > 0;
-  const effectiveUsageMW = target ? (sized ? target.gridMW : profile.peakMW) : maximumUsageMW;
-  const batteryPowerMW = sized ? target.powerMW : 0;
-  const batteryUsableMWh = sized ? target.usableMWh : 0;
-  const annualBatteryLossesMWh = sized ? target.lossesMWh : 0;
+  let target, sized, effectiveUsageMW, batteryPowerMW, batteryUsableMWh, annualBatteryLossesMWh, shavingMWh, batteryStatus;
+  if (intervalShavePct !== undefined) {
+    if (![0, 2].includes(intervalShavePct)) throw new Error('Select either 0% or 2% of host-load intervals.');
+    const trace = model.intervalProfiles[campus];
+    const shave = intervalShavePct === 2 && interconnectionMW > trace.ceilingMW;
+    effectiveUsageMW = shave ? trace.ceilingMW : trace.peakMW;
+    const facilityMW = Math.max(0, interconnectionMW - effectiveUsageMW);
+    // Enough inverter power to back up Nook, shave the highest peak, and recharge under the ceiling.
+    batteryPowerMW = shave ? Math.max(facilityMW, trace.peakMW - trace.ceilingMW, trace.ceilingMW) : facilityMW;
+    shavingMWh = shave ? trace.shavingMWh : 0;
+    batteryUsableMWh = facilityMW * model.backupHours + shavingMWh;
+    annualBatteryLossesMWh = shave ? trace.annualDischargeMWh * (1 / a.batteryEfficiency - 1) : 0;
+    sized = batteryPowerMW > 0;
+    batteryStatus = shave ? '2% peak shaving' : 'No peak shaving';
+  } else {
+    target = loadMode === 'profile' ? model.battery[campus + '|' + peakShavePct] : null;
+    if (loadMode === 'profile' && !target) throw new Error('Select a valid peak-shave target.');
+    sized = target?.feasible && peakShavePct > 0;
+    effectiveUsageMW = target ? (sized ? target.gridMW : profile.peakMW) : maximumUsageMW;
+    batteryPowerMW = sized ? target.powerMW : 0;
+    batteryUsableMWh = sized ? target.usableMWh : 0;
+    annualBatteryLossesMWh = sized ? target.lossesMWh : 0;
+    shavingMWh = batteryUsableMWh;
+    batteryStatus = !target ? 'Manual peak override' : !target.feasible ? 'Target infeasible. Using no battery.'
+      : sized ? 'Profile / sized battery' : 'Profile / no battery';
+  }
   const batteryCapex = sized
     ? 1000 * (batteryPowerMW * a.batteryPowerCost + batteryUsableMWh * a.batteryEnergyCost)
     : 0;
@@ -145,9 +164,7 @@ export function studyFinancials({
   return {
     rack, electricityRate, pue: activePue, headroomKW, itKW, rackKW, racks, gpus, capex, debt, interest,
     effectiveUsageMW, batteryPowerMW, batteryUsableMWh, annualBatteryLossesMWh,
-    batteryStatus: !target ? 'Manual peak override'
-      : !target.feasible ? 'Target infeasible. Using no battery.'
-        : sized ? 'Profile / sized battery' : 'Profile / no battery',
+    batteryStatus, shavingMWh,
     designITMW, serverCapex, retrofitCapex, batteryCapex, monthlyBatteryOM,
     billableGPUHours, monthlyRevenue, monthlyElectricity, monthlyStaffing, residual,
     fullGPUHours, ratePerGPUHour, commercialUtilization, annualElectricityKWh,

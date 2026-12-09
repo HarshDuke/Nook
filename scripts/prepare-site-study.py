@@ -51,6 +51,8 @@ with tempfile.TemporaryDirectory() as temp:
     if model_path:
         # Export and portal use the same fixed facility allowance, including older snapshots.
         canonical = json.loads((root/'src/portal/study-model.json').read_text())
+        for key in ['backupHours', 'intervalProfiles']:
+            preview['workbookModel'][key] = canonical[key]
         preview['workbookModel']['assumptions']['facilityCostPerITMW'] = canonical['assumptions']['facilityCostPerITMW']
     preview_data=json.dumps(preview,separators=(',',':'))
     compact=json.loads(portfolio)

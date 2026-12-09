@@ -1,4 +1,31 @@
 {
+  "backupHours": 5,
+  "intervalProfiles": {
+    "SGR": {
+      "peakMW": 6.0,
+      "ceilingMW": 2.828,
+      "shavingMWh": 7.87875,
+      "annualDischargeMWh": 91.21925
+    },
+    "BNA": {
+      "peakMW": 6.0,
+      "ceilingMW": 3.302,
+      "shavingMWh": 10.6209875,
+      "annualDischargeMWh": 86.3335
+    },
+    "DVT": {
+      "peakMW": 6.0,
+      "ceilingMW": 3.231,
+      "shavingMWh": 6.1152125,
+      "annualDischargeMWh": 74.591166667
+    },
+    "OPF": {
+      "peakMW": 6.0,
+      "ceilingMW": 3.428,
+      "shavingMWh": 6.0879875,
+      "annualDischargeMWh": 87.846833333
+    }
+  },
   "campuses": {
     "SGR": {
       "cost": 10510000,

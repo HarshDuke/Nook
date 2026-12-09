@@ -103,3 +103,18 @@ test('annual timeline assigns the last operating month to exit exactly once', ()
     assert.ok(Math.abs(periods.reduce((n,p) => n + sum(p.rows), 0) - expected) < .00001);
   }
 });
+
+test('interval scenarios reserve five hours separately from peak shaving', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const snapshot = JSON.parse(await readFile(new URL('../src/portal/study-model.json', import.meta.url)));
+  for (const [intervalShavePct, power, energy, cash] of [
+    [0, 4, 20, 46570306], [2, 7.172, 43.73875, 82343345],
+  ]) {
+    const result = studyFinancials({...snapshot.defaults, campus:'SGR', maximumUsageMW:6, intervalShavePct}, snapshot);
+    assert.ok(Math.abs(result.batteryPowerMW - power) < 1e-8);
+    assert.ok(Math.abs(result.batteryUsableMWh - energy) < 1e-8);
+    assert.ok(Math.abs(result.batteryUsableMWh - result.shavingMWh - 5 * power) < 1e-8);
+    assert.equal(Math.round(result.yearlyProjectCashFlow), cash);
+    assert.equal(result.project.payback, 28);
+  }
+});
